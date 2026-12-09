@@ -7518,12 +7518,12 @@
     }
   }
 
-  // 3. 初回ロード時に元の window.onload がまだ走っていなければ自動起動
-  window.addEventListener('load', function() {
-    if (typeof syncLatest === 'function' && (!window.APP_DATA || !(window.APP_DATA.chats || []).length)) {
-      syncLatest(true, false);
+  // 3. 起動直後にGASから最新データを確実に取得して「読込中...」を解除する
+  setTimeout(function() {
+    if (typeof syncLatest === 'function') {
+      syncLatest(false, false);
     }
-  });
+  }, 200);
 })();
 </script>
   
