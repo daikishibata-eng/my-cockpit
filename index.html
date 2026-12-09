@@ -7451,35 +7451,6 @@
       .processAiAgentCommand(utterance, ctx);
   }
 
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (!res || res.ok === false) {
-          var err = (res && res.speech) || '応答を取得できませんでした。';
-          setSlim('⚠️ ' + err, false);
-          speak(err, function() { if (hfActive) startListen(); });
-          return;
-        }
-        if (res.requireConfirm && res.action) {
-          pendingAct = res.action;
-          var cs = res.confirmSpeech || res.speech || '実行してよろしいですか？';
-          setSlim('❓ ' + cs, true);
-          speak(cs + '。よろしければ「はい」とお答えください。', function() { if (hfActive) startListen(); });
-          return;
-        }
-        if (res.action && res.action.type && res.action.type !== 'chat_only' && res.action.type !== 'none') {
-          runAiAct(res.action);
-        }
-        var sp = res.speech || '了解しました。';
-        setSlim('🔊 ' + sp, false);
-        speak(sp, function() { if (hfActive) startListen(); });
-      })
-      .withFailureHandler(function() {
-        setSlim('⚠️ 通信エラーが発生しました', false);
-        speak('通信エラーが発生しました。', function() { if (hfActive) startListen(); });
-      })
-      .processAiAgentCommand(utterance, ctx);
-  }
-
   window.confirmPendingAiAction = function() {
     var act = pendingAct; pendingAct = null;
     if (!act) return;
