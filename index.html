@@ -7268,12 +7268,21 @@
     if (!txt || !window.speechSynthesis) { if (done) done(); return; }
     try {
       window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(txt);
+      var voices = window.speechSynthesis.getVoices();
+      var u = new SpeechSynthesisUtterance(String(txt));
       u.lang = 'ja-JP';
-      u.rate = 1.08;
+      u.rate = 1.05;
+      u.volume = 1.0;
+      var jaVoice = voices.find(function(v) { return v.lang && v.lang.indexOf('ja') !== -1; });
+      if (jaVoice) u.voice = jaVoice;
+
       isSpeaking = true;
-      u.onend = function() { isSpeaking = false; if (done) done(); };
-      u.onerror = function() { isSpeaking = false; if (done) done(); };
+      var fallbackTimer = setTimeout(function() {
+        if (isSpeaking) { isSpeaking = false; if (done) done(); }
+      }, Math.max(3000, txt.length * 220));
+
+      u.onend = function() { clearTimeout(fallbackTimer); isSpeaking = false; if (done) done(); };
+      u.onerror = function() { clearTimeout(fallbackTimer); isSpeaking = false; if (done) done(); };
       window.speechSynthesis.speak(u);
     } catch (e) { isSpeaking = false; if (done) done(); }
   }
@@ -7444,9 +7453,10 @@
         setSlim('🔊 ' + sp, false);
         speak(sp, function() { if (hfActive) startListen(); });
       })
-      .withFailureHandler(function() {
-        setSlim('⚠️ 通信エラーが発生しました', false);
-        speak('通信エラーが発生しました。', function() { if (hfActive) startListen(); });
+      .withFailureHandler(function(err) {
+        var msg = (err && err.message) ? err.message : String(err || '不明なエラー');
+        setSlim('⚠️ GASエラー: ' + msg, false);
+        speak('エラーが発生しました。' + msg, function() { if (hfActive) startListen(); });
       })
       .processAiAgentCommand(utterance, ctx);
   }
