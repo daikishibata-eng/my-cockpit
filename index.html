@@ -1,0 +1,4615 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>柴田大輝</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line-col: #06c755;
+      --chat-col: #1a73e8;
+      --mail-col: #d97706;
+      --task-col: #7c3aed;
+      --cal-col: #0d9488;
+      --tr-col: #4f46e5;
+      --link-col: #0284c7;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 76px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* ヘッダー */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 12px 0;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
+      max-width: 1440px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .logo {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sync-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #93c5fd;
+    }
+    .header-actions {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .hdr-btn {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .hdr-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    .hdr-btn.link-active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .hdr-btn.dock-active {
+      background: #06c755;
+      border-color: #4ade80;
+      color: #fff;
+    }
+    .hdr-btn.voice-on {
+      background: #7c3aed;
+      border-color: #c4b5fd;
+      color: #fff;
+    }
+    .demo-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .demo-pill.on {
+      background: #f59e0b;
+      color: #111827;
+      border-color: #fbbf24;
+    }
+
+    /* メインタブ（スマホ6タブ / PC5タブ自動切替） */
+    .main-tabs {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 3px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+    .mtab {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: #94a3b8;
+      padding: 7px 2px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .mtab.active {
+      color: #fff;
+      border-bottom-color: #38bdf8;
+      background: rgba(255,255,255,0.06);
+      border-radius: 6px 6px 0 0;
+    }
+    .cnt-pill {
+      background: #ef4444;
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      min-width: 18px;
+      text-align: center;
+    }
+    .cnt-pill.zero {
+      background: #334155;
+      color: #94a3b8;
+    }
+
+    /* PC・スマホレスポンシブレイアウト */
+    .pc-only-tab { display: none; }
+    .pc-dock-btn { display: none; }
+
+    .workspace-shell {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px 14px;
+    }
+    .main-pane-area {
+      width: 100%;
+      min-width: 0;
+    }
+    .side-dock-pane {
+      display: none;
+    }
+
+    @media (min-width: 900px) {
+      .pc-only-tab { display: flex; }
+      .sp-only-tab { display: none !important; }
+      .pc-dock-btn { display: inline-flex; align-items: center; gap: 3px; }
+      .main-tabs { grid-template-columns: repeat(5, 1fr); }
+
+      .workspace-shell.is-pc-wide {
+        max-width: 1480px;
+      }
+      .workspace-shell.has-side-dock {
+        max-width: 1680px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 410px;
+        gap: 14px;
+        align-items: start;
+      }
+      .workspace-shell.has-side-dock .side-dock-pane {
+        display: flex;
+        flex-direction: column;
+        position: sticky;
+        top: 84px;
+        max-height: calc(100vh - 96px);
+        background: #ffffff;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 14px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+        overflow: hidden;
+        z-index: 55;
+      }
+      .side-dock-pane.is-floating {
+        position: fixed !important;
+        width: 410px;
+        max-width: 92vw;
+        max-height: 82vh !important;
+        box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28) !important;
+        background: #ffffff !important;
+      }
+
+      .pc-split-task-cal {
+        display: grid;
+        grid-template-columns: minmax(360px, 1fr) minmax(420px, 1.15fr);
+        gap: 14px;
+        align-items: start;
+      }
+      .pc-split-task-cal #taskView {
+        display: block !important;
+        min-width: 0;
+        max-height: calc(100vh - 96px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-right: 4px;
+      }
+      .pc-split-task-cal #calendarView {
+        display: block !important;
+        min-width: 0;
+        position: sticky;
+        top: 84px;
+        max-height: calc(100vh - 96px);
+        overflow: hidden;
+      }
+      .pc-split-task-cal .gcal-timeline-y {
+        max-height: calc(100vh - 215px);
+        overscroll-behavior: contain;
+      }
+    }
+
+    /* 双方向長押しドラッグ＆ドロップ用ガイド・ゴースト */
+    .cross-drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      background: #0f172a;
+      color: #fff;
+      border: 2px solid #38bdf8;
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 10px 26px rgba(15,23,42,0.35);
+      max-width: 260px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transform: translate(-50%, -120%);
+    }
+    .cross-drop-target-active {
+      outline: 2.5px dashed #7c3aed !important;
+      background-color: #f5f3ff !important;
+      transition: background-color 0.12s;
+    }
+    .gcal-lane-drop-preview {
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      background: rgba(13, 148, 136, 0.22);
+      border: 2px dashed #0d9488;
+      border-radius: 6px;
+      z-index: 25;
+      pointer-events: none;
+      padding: 2px 6px;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #0f766e;
+    }
+
+    /* サブ表示（サイドドックウィンドウ）内部スタイル */
+    .dock-header {
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .dock-header:active { cursor: grabbing; }
+    .dock-tabs {
+      display: flex;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+    .dock-tab-btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .dock-tab-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    .dock-tab-btn.active-line {
+      background: #06c755;
+      border-color: #4ade80;
+      color: #fff;
+    }
+    .dock-close-btn {
+      background: transparent;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .dock-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      background: #f8fafc;
+      min-height: 220px;
+    }
+    .dock-body .gchat-stream,
+    .dock-body .line-chat-wrap {
+      max-height: 42vh;
+    }
+
+    @media (max-width: 640px) {
+      .workspace-shell { padding: 10px 8px; }
+    }
+    .hidden { display: none !important; }
+
+    /* トースト＆エラー */
+    .toast-bar {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 95;
+      background: #1e293b;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: 92%;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .err-banner {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      margin-bottom: 10px;
+      line-height: 1.5;
+      word-break: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
+    .ok-banner {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #166534;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      margin-bottom: 10px;
+      line-height: 1.5;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* ステータスサブタブ */
+    .status-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .stab {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      cursor: pointer;
+      text-align: center;
+    }
+    .stab.active-unreplied {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #dc2626;
+    }
+    .stab.active-ignored {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+      color: #334155;
+    }
+    .stab.active-replied {
+      background: #f0fdf4;
+      border-color: #86efac;
+      color: #15803d;
+    }
+    .stab.active-all {
+      background: #f5f3ff;
+      border-color: #c4b5fd;
+      color: #6d28d9;
+    }
+    .reset-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-align: right;
+    }
+
+    .sec-head {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #334155;
+      margin: 4px 0 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-send { background: #1a73e8; color: #fff; }
+    .btn-line { background: var(--line-col); color: #fff; }
+    .btn-ignore { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .btn-undo { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+    .btn-sub { background: #e2e8f0; color: #1e293b; }
+    .btn-danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+
+    /* スペース・トーク一覧リスト */
+    .room-search-wrap { margin-bottom: 8px; }
+    .room-list {
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    .room-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+    }
+    .room-row:last-child { border-bottom: none; }
+    .room-row:active { background: #f8fafc; }
+    .room-row.has-unread { background: #fffafa; }
+    .room-row.is-line-room.has-unread { background: #f4fdf7; }
+    .room-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .av-chat-sp { background: #1a73e8; }
+    .av-chat-dm { background: #0284c7; }
+    .av-line { background: #06c755; }
+    .room-main { flex: 1; min-width: 0; }
+    .room-top-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+    .room-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .room-time {
+      font-size: 10.5px;
+      color: #64748b;
+      flex-shrink: 0;
+      font-weight: 600;
+    }
+    .room-preview {
+      font-size: 12px;
+      color: #64748b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 上部 未返信ピン留めバー */
+    .unreplied-pin-box {
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+    .unreplied-pin-head {
+      background: #fee2e2;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #b91c1c;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+    .unreplied-pin-list {
+      max-height: 125px;
+      overflow-y: auto;
+      padding: 5px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .unreplied-pin-tag {
+      background: #fff;
+      border: 1px solid #fecaca;
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .unreplied-pin-tag.is-selected {
+      background: #fff1f2;
+      border-color: #e11d48;
+      font-weight: 800;
+      box-shadow: 0 0 0 1px #e11d48;
+    }
+    .unreplied-pin-txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #1e293b;
+    }
+
+    /* Googleチャットルーム画面 */
+    .gchat-stream {
+      background: #ffffff;
+      border: 1px solid #dadce0;
+      border-radius: 12px;
+      padding: 10px 14px 18px;
+      max-height: 58vh;
+      overflow-y: auto;
+      margin-bottom: 8px;
+    }
+    .gchat-load-more {
+      text-align: center;
+      padding: 6px 10px;
+      margin-bottom: 8px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #1a73e8;
+      cursor: pointer;
+    }
+    .gchat-date-divider {
+      display: flex;
+      align-items: center;
+      text-align: center;
+      margin: 14px 0 10px;
+      color: #5f6368;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .gchat-date-divider::before,
+    .gchat-date-divider::after {
+      content: '';
+      flex: 1;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    .gchat-date-divider span { padding: 0 10px; }
+
+    .gchat-thread-box {
+      border: 1px solid #dadce0;
+      border-radius: 12px;
+      padding: 10px 12px 8px;
+      margin: 10px 0;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(60,64,67,0.06);
+    }
+    .gchat-thread-badge {
+      font-size: 10px;
+      font-weight: 700;
+      color: #5f6368;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .gchat-thread-replies {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid #f1f3f4;
+      padding-left: 10px;
+      border-left: 2.5px solid #d2e3fc;
+    }
+
+    .gchat-msg-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+      width: 100%;
+    }
+    .gchat-msg-item:last-child { margin-bottom: 2px; }
+    .gchat-msg-item.is-me-row { justify-content: flex-end; }
+    .gchat-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #1a73e8;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .gchat-avatar.is-bot { background: #64748b; font-size: 14px; }
+    .gchat-msg-col {
+      display: flex;
+      flex-direction: column;
+      max-width: 85%;
+      min-width: 0;
+    }
+    .gchat-msg-item.is-me-row .gchat-msg-col { align-items: flex-end; }
+    .gchat-msg-header {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-bottom: 2px;
+      font-size: 11px;
+    }
+    .gchat-sender-name { font-weight: 700; color: #202124; }
+    .gchat-time-text { font-size: 10px; color: #5f6368; }
+    .gchat-card {
+      background: #f1f3f4;
+      color: #202124;
+      padding: 8px 12px;
+      border-radius: 14px;
+      border-top-left-radius: 4px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .gchat-card.is-me {
+      background: #e8f0fe;
+      color: #174ea6;
+      border-top-left-radius: 14px;
+      border-top-right-radius: 4px;
+    }
+    .gchat-card.is-target {
+      background: #fffbeb;
+      border: 2px solid #f59e0b;
+      box-shadow: 0 2px 8px rgba(245,158,11,0.2);
+    }
+    .gchat-target-pill {
+      display: inline-block;
+      background: #f59e0b;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-bottom: 4px;
+    }
+    .gchat-quote-snippet {
+      font-size: 11px;
+      color: #5f6368;
+      border-left: 2.5px solid #9aa0a6;
+      padding-left: 7px;
+      margin-bottom: 5px;
+    }
+    .gchat-reactions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .gchat-reaction-chip {
+      background: #f1f3f4;
+      border: 1px solid #dadce0;
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 11.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: #3c4043;
+    }
+    .inline-msg-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .btn-inline-ignore {
+      background: #fff;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .btn-inline-ignore:active { background: #f1f5f9; }
+    .btn-inline-select {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .gchat-bottom-composer {
+      background: #fff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+
+    /* 公式LINEトーク画面 */
+    .line-chat-wrap {
+      background: #7494c0;
+      border-radius: 12px;
+      padding: 12px 12px;
+      max-height: 58vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .line-bubble-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 82%;
+    }
+    .line-bubble-row.them { align-self: flex-start; }
+    .line-bubble-row.me { align-self: flex-end; align-items: flex-end; }
+    .line-bubble-sender {
+      font-size: 10px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 2px;
+      padding-left: 4px;
+    }
+    .line-bubble {
+      padding: 8px 11px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .line-bubble-row.them .line-bubble {
+      background: #ffffff;
+      color: #0f172a;
+      border-top-left-radius: 4px;
+    }
+    .line-bubble-row.me .line-bubble {
+      background: #8de055;
+      color: #0f172a;
+      border-top-right-radius: 4px;
+    }
+    .line-bubble-row.is-target .line-bubble {
+      border: 2.5px solid #f59e0b;
+      box-shadow: 0 0 0 2px rgba(245,158,11,0.35);
+    }
+    .line-bubble-time {
+      font-size: 9.5px;
+      color: #e2e8f0;
+      margin-top: 2px;
+      padding: 0 4px;
+    }
+
+    /* Gmailカード */
+    .msg-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid var(--chat-col);
+    }
+    .msg-card.is-line { border-left-color: var(--line-col); }
+    .msg-card.is-mail { border-left-color: var(--mail-col); }
+    .msg-card.is-done { opacity: 0.92; border-left-color: #94a3b8; }
+    .msg-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      margin-bottom: 4px;
+      gap: 6px;
+    }
+    .status-chip {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .chip-un { background: #fee2e2; color: #dc2626; }
+    .chip-ig { background: #e2e8f0; color: #475569; }
+    .chip-re { background: #dcfce7; color: #15803d; }
+    .msg-sender { font-weight: 800; font-size: 13.5px; margin-bottom: 2px; user-select: text; }
+    .msg-subj { font-size: 11.5px; font-weight: 700; color: #92400e; margin-bottom: 6px; user-select: text; }
+    .msg-body {
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 9px 11px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
+    a.auto-link {
+      color: #1d4ed8;
+      text-decoration: underline;
+      font-weight: 700;
+      word-break: break-all;
+    }
+
+    /* 添付・スタンプ・メンション・返信 */
+    .att-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+      margin-bottom: 4px;
+    }
+    .att-img-link {
+      display: inline-block;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+      max-width: 150px;
+      background: #fff;
+      text-decoration: none;
+    }
+    .att-img-link img {
+      display: block;
+      width: 100%;
+      max-height: 115px;
+      object-fit: cover;
+    }
+    .att-img-cap {
+      font-size: 10px;
+      color: #334155;
+      padding: 3px 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .att-file-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1d4ed8;
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .stamp-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .stamp-label {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .emoji-btn {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .emoji-btn.sent {
+      background: #dbeafe;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 1px #2563eb;
+    }
+    .more-emoji-btn {
+      background: #fff;
+      border: 1px dashed #94a3b8;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    .mention-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+      background: #f0f9ff;
+      padding: 5px 7px;
+      border-radius: 7px;
+      border: 1px solid #bae6fd;
+      font-size: 11px;
+    }
+    .mention-chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-weight: 700;
+      color: #0369a1;
+      cursor: pointer;
+    }
+    .mention-add-btn {
+      background: #fff;
+      border: 1px solid #7dd3fc;
+      color: #0284c7;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .reply-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .reply-input {
+      width: 100%;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 13px;
+      min-height: 64px;
+      resize: vertical;
+      font-family: inherit;
+    }
+    .reply-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .file-label {
+      font-size: 11px;
+      color: #475569;
+      background: #f1f5f9;
+      padding: 6px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      font-weight: 700;
+    }
+
+    /* タスク4象限 */
+    .quad-section {
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+      border-top: 4px solid #94a3b8;
+    }
+    .q-now { border-top-color: #ef4444; }
+    .q-plan { border-top-color: #10b981; }
+    .q-quick { border-top-color: #f59e0b; }
+    .q-title {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .task-row {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      margin-bottom: 7px;
+      background: #fff;
+      transition: transform 0.1s;
+    }
+    .task-row.q-card-now { background: #fffafa; border-color: #fecaca; border-left: 4px solid #ef4444; }
+    .task-row.q-card-plan { background: #f4fbf7; border-color: #a7f3d0; border-left: 4px solid #10b981; }
+    .task-row.q-card-quick { background: #fffdf5; border-color: #fde68a; border-left: 4px solid #f59e0b; }
+    .task-row.q-card-un { border-left: 4px solid #94a3b8; }
+    .task-row.is-dragging { opacity: 0.45; border: 2px dashed #7c3aed; }
+    .task-row.drag-over-top { border-top: 3px solid #7c3aed; }
+
+    .task-top-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 5px;
+    }
+    .tbadge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .tb-assigner { background: #e0e7ff; color: #3730a3; }
+    .tb-due { background: #f1f5f9; color: #334155; }
+    .tb-nodue { background: #f8fafc; color: #64748b; border: 1px dashed #cbd5e1; }
+    .tb-overdue { background: #fee2e2; color: #dc2626; }
+    .tb-time { background: #ccfbf1; color: #0f766e; }
+
+    .task-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+    .drag-handle {
+      color: #94a3b8;
+      font-size: 15px;
+      cursor: grab;
+      padding: 0 3px;
+      line-height: 1.3;
+      touch-action: none;
+    }
+    .task-chk {
+      width: 19px;
+      height: 19px;
+      margin-top: 2px;
+      accent-color: var(--task-col);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .task-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+      flex: 1;
+      word-break: break-word;
+      user-select: text;
+    }
+    .task-chat-reply-box {
+      margin-top: 7px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 8px;
+      padding: 7px;
+    }
+    .task-chat-reply-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #0369a1;
+      margin-bottom: 4px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .q-btns {
+      display: flex;
+      gap: 4px;
+      margin-top: 7px;
+      flex-wrap: wrap;
+    }
+    .qbtn {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      cursor: pointer;
+    }
+    .qbtn.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .qbtn-date { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .qbtn-reset { background: #f8fafc; color: #64748b; }
+    .fold-btn {
+      width: 100%;
+      background: #e2e8f0;
+      border: none;
+      border-radius: 10px;
+      padding: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #475569;
+      cursor: pointer;
+      margin-bottom: 7px;
+    }
+
+    /* Googleカレンダー風グリッド */
+    .cal-toolbar {
+      background: #fff;
+      border-radius: 12px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .cal-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .cal-seg {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+    .cal-seg button {
+      border: none;
+      background: transparent;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .cal-seg button.active {
+      background: #fff;
+      color: var(--cal-col);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+    .cal-nav-btn {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .cal-date-inp {
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 4px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: inherit;
+    }
+
+    .gcal-scroll-x {
+      overflow-x: auto;
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+      position: relative;
+    }
+    .gcal-scroll-x.is-single-day { overflow-x: hidden; }
+    .gcal-inner { min-width: 100%; }
+    .gcal-head-row {
+      display: grid;
+      border-bottom: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      position: sticky;
+      top: 0;
+      z-index: 6;
+    }
+    .gcal-head-cell {
+      padding: 7px 4px;
+      text-align: center;
+      border-left: 1px solid #e2e8f0;
+      min-width: 0;
+    }
+    .gcal-head-cell.is-today {
+      background: #ccfbf1;
+      color: #0f766e;
+    }
+
+    .gcal-allday-drop-banner {
+      display: none;
+      background: #e0f2fe;
+      border-bottom: 2px dashed #0284c7;
+      color: #0369a1;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-align: center;
+      padding: 8px;
+    }
+    .gcal-allday-drop-banner.show { display: block; }
+    .gcal-allday-drop-banner.is-hover { background: #bae6fd; }
+
+    .gcal-allday-row {
+      display: grid;
+      border-bottom: 2px solid #cbd5e1;
+      background: #fcfcfd;
+      transition: background 0.12s;
+    }
+    .gcal-allday-row.drop-hover {
+      background: #e0f2fe;
+      outline: 2px dashed #0284c7;
+    }
+    .gcal-allday-cell {
+      padding: 4px;
+      border-left: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-height: 28px;
+      min-width: 0;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .gcal-allday-cell .gcal-chip {
+      height: 22px;
+      line-height: 16px;
+      padding: 3px 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .gcal-allday-cell .gcal-chip > div {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gcal-allday-toggle {
+      font-size: 11px;
+      font-weight: 800;
+      color: #0d9488;
+      background: #f0fdfa;
+      padding: 5px 8px;
+      text-align: center;
+      border-bottom: 1px solid #cbd5e1;
+      cursor: pointer;
+    }
+
+    .gcal-timeline-y {
+      max-height: 62vh;
+      overflow-y: auto;
+      position: relative;
+    }
+    .gcal-body-row {
+      display: grid;
+      position: relative;
+    }
+    .gcal-hours-col {
+      background: #f8fafc;
+      border-right: 1px solid #cbd5e1;
+    }
+    .gcal-hour-slot {
+      height: 64px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: right;
+      padding: 2px 4px 0 0;
+    }
+    .gcal-day-lane {
+      position: relative;
+      border-left: 1px solid #e2e8f0;
+      min-width: 0;
+      background: repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, #f1f5f9 31px, #f1f5f9 32px, transparent 32px, transparent 63px, #e2e8f0 63px, #e2e8f0 64px);
+      cursor: pointer;
+    }
+
+    .gcal-now-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #ef4444;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .gcal-now-dot {
+      position: absolute;
+      left: -4px;
+      top: -4px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+
+    .gcal-chip {
+      border-radius: 6px;
+      padding: 3px 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      overflow: hidden;
+      cursor: grab;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.14);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+      position: relative;
+    }
+    .gcal-chip.color-event { background: #8e24aa; color: #fff; }
+    .gcal-chip.color-task-normal { background: #0d9488; color: #fff; }
+    .gcal-chip.color-task-overdue { background: #ef4444; color: #fff; }
+    .gcal-chip.is-done {
+      background: #e2e8f0 !important;
+      color: #64748b !important;
+      text-decoration: line-through;
+      opacity: 0.78;
+      box-shadow: none;
+    }
+    .gcal-chip.is-moving {
+      opacity: 0.92;
+      z-index: 30 !important;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.32);
+      outline: 2px solid #f59e0b;
+    }
+    .gcal-drag-time-badge {
+      display: none;
+      background: #0f172a;
+      color: #fde047;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 3px;
+      margin-bottom: 2px;
+      width: fit-content;
+    }
+    .gcal-chip.is-moving .gcal-drag-time-badge { display: block; }
+    .gcal-abs-item {
+      position: absolute;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+    }
+    .gcal-resize-handle {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 7px;
+      cursor: ns-resize;
+      background: rgba(255,255,255,0.22);
+    }
+
+    /* 2段階アナログ時計ピッカー（時→分） */
+    .clock-time-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      cursor: pointer;
+      min-height: 38px;
+    }
+    .clock-time-trigger:hover {
+      border-color: #0d9488;
+      background: #f0fdfa;
+    }
+    .clock-time-trigger.is-empty {
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+    .clock-modal-head {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 10px;
+      background: #f1f5f9;
+      padding: 8px;
+      border-radius: 10px;
+    }
+    .clock-seg-btn {
+      font-size: 26px;
+      font-weight: 900;
+      padding: 4px 12px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      background: #fff;
+      color: #475569;
+      cursor: pointer;
+    }
+    .clock-seg-btn.active {
+      background: #ccfbf1;
+      border-color: #0d9488;
+      color: #0f766e;
+    }
+    .clock-dial-wrap {
+      position: relative;
+      width: 268px;
+      height: 268px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: #f1f5f9;
+      border: 2px solid #cbd5e1;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      cursor: pointer;
+    }
+    .clock-center-dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #0d9488;
+      transform: translate(-50%, -50%);
+      z-index: 4;
+    }
+    .clock-hand {
+      position: absolute;
+      left: 50%;
+      bottom: 50%;
+      width: 3px;
+      background: #0d9488;
+      transform-origin: bottom center;
+      z-index: 2;
+      pointer-events: none;
+      border-radius: 2px;
+    }
+    .clock-hand-tip {
+      position: absolute;
+      left: 50%;
+      top: -15px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(13, 148, 136, 0.24);
+      border: 2px solid #0d9488;
+      transform: translateX(-50%);
+    }
+    .clock-num {
+      position: absolute;
+      width: 32px;
+      height: 32px;
+      margin-left: -16px;
+      margin-top: -16px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: #1e293b;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .clock-num.inner {
+      font-size: 11px;
+      color: #64748b;
+    }
+    .clock-num.selected {
+      background: #0d9488;
+      color: #fff;
+    }
+
+    /* カラーパレット・曜日ボタン */
+    .color-palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .color-opt {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1.5px solid #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #fff;
+    }
+    .color-opt.selected {
+      border-color: #0f172a;
+      background: #f1f5f9;
+      box-shadow: 0 0 0 1px #0f172a;
+    }
+    .color-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .weekday-picker-row {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .wday-btn {
+      width: 34px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      color: #475569;
+      cursor: pointer;
+    }
+    .wday-btn.active {
+      background: #0d9488;
+      border-color: #0d9488;
+      color: #fff;
+    }
+
+    /* ゲスト候補 */
+    .guest-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .guest-chip {
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .guest-chip-del { cursor: pointer; font-weight: 900; }
+    .guest-suggest-list {
+      position: relative;
+      z-index: 9999;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      max-height: 180px;
+      overflow-y: auto;
+      margin-bottom: 8px;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+    }
+    .guest-suggest-list.hidden {
+      display: none !important;
+    }
+    .guest-suggest-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .guest-suggest-item:last-child {
+      border-bottom: none;
+    }
+    .guest-suggest-item:hover {
+      background: #eff6ff;
+    }
+
+    /* 転記カード＆スペース検索オートコンプリート */
+    .transfer-bar {
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .transfer-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 9px;
+      border-left: 4px solid var(--tr-col);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .transfer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .transfer-head-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      flex: 1;
+    }
+    .transfer-chk {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--tr-col);
+      cursor: pointer;
+    }
+    .transfer-title { font-size: 13px; font-weight: 800; color: #1e1b4b; }
+    .transfer-editor {
+      width: 100%;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      min-height: 84px;
+      font-family: inherit;
+      margin-bottom: 7px;
+    }
+    .space-ac-wrap { position: relative; margin-bottom: 7px; }
+    .space-ac-picked {
+      background: #eef2ff;
+      border: 1.5px solid #818cf8;
+      color: #312e81;
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .space-ac-list {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      max-height: 165px;
+      overflow-y: auto;
+      background: #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      margin-top: 3px;
+    }
+    .space-ac-item {
+      padding: 8px 10px;
+      font-size: 12px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .space-ac-item:hover { background: #f8fafc; }
+    .type-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 5px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .tt-sp { background: #dbeafe; color: #1e40af; }
+    .tt-dm { background: #fef3c7; color: #92400e; }
+    .tt-all { background: #fee2e2; color: #b91c1c; }
+    .transfer-controls {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    /* よく使うリンク集 */
+    .link-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 8px;
+      border-left: 4px solid var(--link-col);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .link-main {
+      flex: 1;
+      min-width: 0;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+    }
+    .link-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0369a1;
+      margin-bottom: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .link-url {
+      font-size: 11px;
+      color: #64748b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 設定・モーダル */
+    .settings-box {
+      background: #fff;
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .settings-box h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: #0f172a;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+    .inp {
+      width: 100%;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 13px;
+      margin-bottom: 8px;
+      font-family: inherit;
+    }
+    .mention-chip-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 9px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .space-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .space-table th,
+    .space-table td {
+      padding: 7px 4px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .mode-sel {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 4px 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: #fff;
+    }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.58);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 80;
+      padding: 12px;
+    }
+    .modal-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px;
+      width: 100%;
+      max-width: 460px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+    .emoji-cat-tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ecat-tab {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .ecat-tab.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .emoji-cat-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      margin: 8px 0 4px;
+    }
+    .emoji-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+    }
+    .emoji-grid-btn {
+      font-size: 20px;
+      padding: 6px 0;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px 10px;
+      font-size: 12.5px;
+    }
+
+    /* 🤖 ワンボタン統合AIアシスタント（画面を塞がない1行スリムバー設計） */
+    .ai-single-dock {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 75;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 28px);
+    }
+    .ai-slim-pill {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.94);
+      color: #f8fafc;
+      border: 1.5px solid #818cf8;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.32);
+      max-width: min(560px, calc(100vw - 125px));
+    }
+    .ai-slim-pill.show { display: inline-flex; }
+    .ai-slim-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 340px;
+    }
+    .ai-mini-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .ai-mini-yes { background: #10b981; color: #fff; }
+    .ai-mini-no { background: #475569; color: #fff; }
+    .ai-one-btn {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      border: 2px solid #c4b5fd;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 13.5px;
+      font-weight: 800;
+      box-shadow: 0 8px 24px rgba(79, 70, 229, 0.38);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .ai-one-btn.listening {
+      background: linear-gradient(135deg, #dc2626, #ea580c);
+      border-color: #fecaca;
+      animation: aiPulse 1.2s infinite;
+    }
+    @keyframes aiPulse {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+  </style>
+</head>
+
+  <body>
+
+<div id="toastBar" class="toast-bar"><span id="toastText"></span><span style="cursor:pointer;opacity:0.7;" onclick="hideToast()">×</span></div>
+
+<div class="header">
+  <div class="header-top">
+    <div class="logo"><span id="appLogoName">柴田大輝</span> <span id="syncIndicator" class="sync-badge"></span></div>
+    <div class="header-actions">
+      <button id="voiceAutoReadBtn" class="hdr-btn" onclick="toggleVoiceAutoRead()" title="新着通知の音声案内ON/OFF">🔊 音声通知OFF</button>
+      <button id="pcDockToggleBtn" class="hdr-btn pc-dock-btn" onclick="toggleSideDock()">◫ サブ表示</button>
+      <button id="tabLinksBtn" class="hdr-btn" onclick="switchMenu('links')">🔗 リンク</button>
+      <button id="notifPermBtn" class="hdr-btn" onclick="requestMobileNotifPermission()">🔔 通知</button>
+      <button id="reloadBtn" class="hdr-btn" onclick="syncLatest(false, true)">🔄 更新</button>
+      <button id="tabCfgBtn" class="hdr-btn" onclick="switchMenu('settings')">⚙️ 設定</button>
+      <button id="demoBtn" class="demo-pill" onclick="toggleDemoMode()">🧪 デモOFF</button>
+    </div>
+  </div>
+  <div class="main-tabs">
+    <button class="mtab active" id="mtab_chat" onclick="switchMenu('chat')"><span>💬チャット</span><span class="cnt-pill" id="badge_chat">0</span></button>
+    <button class="mtab pc-only-tab" id="mtab_taskcal" onclick="switchMenu('taskcal')"><span>✅タスク・予定</span><span class="cnt-pill" id="badge_taskcal">0</span></button>
+    <button class="mtab sp-only-tab" id="mtab_task" onclick="switchMenu('task')"><span>✅タスク</span><span class="cnt-pill" id="badge_task">0</span></button>
+    <button class="mtab" id="mtab_line" onclick="switchMenu('line')"><span>🟢LINE</span><span class="cnt-pill" id="badge_line">0</span></button>
+    <button class="mtab sp-only-tab" id="mtab_calendar" onclick="switchMenu('calendar')"><span>📅予定表</span><span class="cnt-pill zero" id="badge_calendar">表示</span></button>
+    <button class="mtab" id="mtab_mail" onclick="switchMenu('mail')"><span>📧メール</span><span class="cnt-pill" id="badge_mail">0</span></button>
+    <button class="mtab" id="mtab_transfer" onclick="switchMenu('transfer')"><span>📝転記</span><span class="cnt-pill" id="badge_transfer">0</span></button>
+  </div>
+</div>
+
+<div id="workspaceShell" class="workspace-shell">
+  <div id="mainPaneArea" class="main-pane-area">
+    <div id="globalErrorBox" class="err-banner hidden"></div>
+
+    <!-- チャット / LINE / メール共通ビュー -->
+    <div id="channelView">
+      <div id="mailErrorBox" class="err-banner hidden"></div>
+      <div id="mailStatusTabs" class="status-tabs">
+        <button class="stab active-unreplied" id="stabUnreplied" onclick="setStatusTab('unreplied')">🔴 未返信 (<span id="cntUn">0</span>)</button>
+        <button class="stab" id="stabIgnored" onclick="setStatusTab('ignored')">🚫 返信不要 (<span id="cntIg">0</span>)</button>
+        <button class="stab" id="stabReplied" onclick="setStatusTab('replied')">✅ 返信済み (<span id="cntRe">0</span>)</button>
+      </div>
+      <div id="doneResetNote" class="reset-note hidden">※「返信不要」「返信済み」は処理日から3日間保持され、4日目に自動リセットされます</div>
+      <div class="sec-head">
+        <span id="channelTitle">💬 Googleチャット</span>
+        <button id="composeNewBtn" class="btn btn-send" onclick="openTabComposeModal()">✉️ 新規チャット</button>
+      </div>
+      <div id="roomSearchWrap" class="room-search-wrap hidden">
+        <input type="search" id="roomSearchInput" class="inp" style="margin-bottom:0;" placeholder="🔍 スペース名・名前で検索..." oninput="onRoomSearchInput(this.value)">
+      </div>
+      <div id="msgList"></div>
+    </div>
+
+    <!-- PC「タスク・予定」統合ラッパー -->
+    <div id="taskCalSplitWrap">
+      <div id="taskView" class="hidden" data-task-drop-zone="unassigned">
+        <div class="status-tabs">
+          <button class="stab active-all" id="ttabAll" onclick="setTaskStatusTab('all')">📋 全タスク (<span id="cntTaskAll">0</span>)</button>
+          <button class="stab" id="ttabUrgent" onclick="setTaskStatusTab('urgent')">🔥 すぐ＆サクッと (<span id="cntTaskUrgent">0</span>)</button>
+          <button class="stab" id="ttabDone" onclick="setTaskStatusTab('done')">✅ 本日完了 (<span id="cntTaskDone">0</span>)</button>
+        </div>
+        <div id="taskDoneNote" class="reset-note hidden">※「本日完了」は日付が変わると自動的にリセットされます</div>
+
+        <div id="taskAllPane">
+          <div id="qUnassignedWrap" class="quad-section" data-task-drop-zone="unassigned">
+            <div class="q-title"><span>📥 未分類タスク</span><span id="cntUnTask">0</span></div>
+            <div id="qUnassignedList"></div>
+          </div>
+          <div class="quad-section q-now" data-task-drop-zone="do_now">
+            <div class="q-title"><span>🔥 すぐやる（緊急 × 重要）</span><span id="cntNow">0</span></div>
+            <div id="qNowList"></div>
+          </div>
+          <div class="quad-section q-plan" data-task-drop-zone="plan">
+            <div class="q-title"><span>🌱 計画してやる（重要）</span><span id="cntPlanToday">0</span></div>
+            <div id="qPlanTodayList"></div>
+          </div>
+          <div class="quad-section q-quick" data-task-drop-zone="quick">
+            <div class="q-title"><span>⚡ サクッと処理する（緊急）</span><span id="cntQuick">0</span></div>
+            <div id="qQuickList"></div>
+          </div>
+          <button class="fold-btn" onclick="toggleFold('dropBox')">🗑️ やらないタスク一覧 (<span id="cntDrop">0</span>) ▼ ※翌日自動完了</button>
+          <div id="dropBox" class="hidden" data-task-drop-zone="drop"></div>
+        </div>
+
+        <div id="taskUrgentPane" class="hidden">
+          <div class="quad-section q-now" data-task-drop-zone="do_now">
+            <div class="q-title"><span>🔥 すぐやる（緊急 × 重要）</span><span id="cntUrgentNow">0</span></div>
+            <div id="qUrgentNowList"></div>
+          </div>
+          <div class="quad-section q-quick" data-task-drop-zone="quick">
+            <div class="q-title"><span>⚡ サクッと処理する（緊急）</span><span id="cntUrgentQuick">0</span></div>
+            <div id="qUrgentQuickList"></div>
+          </div>
+        </div>
+
+        <div id="taskDonePane" class="hidden">
+          <div id="completedTodayList"></div>
+        </div>
+      </div>
+
+      <!-- カレンダー（予定表）ビュー -->
+      <div id="calendarView" class="hidden">
+        <div class="cal-toolbar">
+          <div class="cal-row">
+            <div class="cal-seg">
+              <button id="cdays_1" class="active" onclick="setCalNumDays(1)">1日</button>
+              <button id="cdays_3" class="active" onclick="setCalNumDays(3)">3日</button>
+              <button id="cdays_5" class="active" onclick="setCalNumDays(5)">5日</button>
+              <button id="cdays_7" class="active" onclick="setCalNumDays(7)">1週間</button>
+            </div>
+            <div class="cal-seg">
+              <button id="cf_all" class="active" onclick="setCalItemFilter('all')">すべて</button>
+              <button id="cf_event" class="active" onclick="setCalItemFilter('event')">📅予定</button>
+              <button id="cf_task" class="active" onclick="setCalItemFilter('task')">☑️タスク</button>
+            </div>
+            <button class="btn btn-send" style="background:#0d9488;padding:6px 10px;" onclick="openCreateCalModal()">＋ 追加</button>
+          </div>
+          <div class="cal-row">
+            <div style="display:flex;gap:4px;align-items:center;">
+              <button class="cal-nav-btn" onclick="shiftCalendarRange(-1)">◀ 前へ</button>
+              <button class="cal-nav-btn" onclick="jumpCalendarToday()">今日</button>
+              <button class="cal-nav-btn" onclick="shiftCalendarRange(1)">次へ ▶</button>
+            </div>
+            <input type="date" id="calDatePicker" class="cal-date-inp" onchange="onPickCalendarStartDate(this.value)">
+          </div>
+        </div>
+        <div id="calendarList"></div>
+      </div>
+    </div>
+
+    <!-- 転記ビュー -->
+    <div id="transferView" class="hidden">
+      <div class="status-tabs">
+        <button class="stab active-unreplied" id="trtabPending" onclick="setTransferStatusTab('pending')">📝 未転記 (<span id="cntTrPending">0</span>)</button>
+        <button class="stab" id="trtabIgnored" onclick="setTransferStatusTab('ignored')">🚫 転記不要 (<span id="cntTrIgnored">0</span>)</button>
+        <button class="stab" id="trtabDone" onclick="setTransferStatusTab('done')">✅ 転記済み (<span id="cntTrDone">0</span>)</button>
+      </div>
+      <div id="trResetNote" class="reset-note">※転記のやり取り記録は、あなたが「転記」または「転記不要」を押すまで自動で消えることはありません</div>
+      <div id="transferPendingPane">
+        <div id="transferBulkBar" class="transfer-bar hidden">
+          <label style="font-size:12px;font-weight:800;display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="selectAllTrChk" onchange="toggleSelectAllTransfers(this.checked)"> 全選択</label>
+          <button id="bulkTransferBtn" class="btn btn-send" style="background:var(--tr-col);" onclick="runBulkTransfer()">🚀 チェックした項目を一括転記 (<span id="cntTrSelected">0</span>)</button>
+        </div>
+        <div id="transferPendingList"></div>
+      </div>
+      <div id="transferIgnoredPane" class="hidden"><div id="transferIgnoredList"></div></div>
+      <div id="transferDonePane" class="hidden"><div id="transferDoneList"></div></div>
+    </div>
+
+    <!-- よく使うリンク集ビュー -->
+    <div id="linksView" class="hidden">
+      <div class="settings-box">
+        <h3>🔗 よく使うサイトのリンクを追加</h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">仕事でよく開くスプレッドシート・管理画面・社内ツールなどを登録しておくと、いつでもワンタップで開けます（スプレッドシートに自動保存されます）。</div>
+        <input class="inp" id="newLinkTitleInp" placeholder="サイト名（例：勤怠管理システム / 案件管理シート）">
+        <input class="inp" id="newLinkUrlInp" type="url" placeholder="URL（https://...）">
+        <button type="button" class="btn btn-send" style="width:100%;justify-content:center;background:#0284c7;" onclick="addCustomLinkItem()">＋ リンクを追加する</button>
+      </div>
+      <div class="sec-head">
+        <span>📌 登録済みリンク一覧（<span id="cntCustomLinks">0</span>件）</span>
+      </div>
+      <div id="customLinksList"></div>
+    </div>
+
+    <!-- 設定ビュー -->
+    <div id="settingsView" class="hidden">
+      <div class="settings-box">
+        <h3>👤 自分の表示名（チャット発言者・ヘッダー表示名）</h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">ヘッダー左上とGoogleチャットの自分の吹き出しに表示される名前を設定できます。</div>
+        <div style="display:flex;gap:6px;">
+          <input class="inp" id="cfgAppDisplayName" style="margin-bottom:0;" placeholder="例: 柴田大輝">
+          <button class="btn btn-send" onclick="saveAppDisplayNameSetting()">保存</button>
+        </div>
+      </div>
+      <div class="settings-box">
+        <h3>🔔 スマホ即時通知メール</h3>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;">
+          <input type="checkbox" id="cfgMobileEmailAlert" onchange="saveMobileAlertConfig()"> 新着受信時に自分のGmailへ通知メールを送る
+        </label>
+      </div>
+      <div class="settings-box">
+        <h3>📣 メンション検知キーワード（条件付スペース用）</h3>
+        <div id="mentionRulesList"></div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <input class="inp" id="newMentionKeyword" style="margin-bottom:0;" placeholder="例: 柴田 / 営業部">
+          <button class="btn btn-send" onclick="addMentionRule()">追加</button>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;margin-top:9px;cursor:pointer;">
+          <input type="checkbox" id="cfgAllMention" onchange="saveMentionConfigAuto()"> <code>@all</code>（全員メンション）でも通知対象にする
+        </label>
+      </div>
+      <div class="settings-box">
+        <h3>🔌 個人Gmail・公式LINE 連携設定</h3>
+        <label style="font-size:11.5px;font-weight:700;">個人GmailブリッジURL</label>
+        <input class="inp" id="cfgGmailBridge" placeholder="https://script.google.com/macros/s/.../exec">
+        <div id="gmailTestResult" style="margin-bottom:8px;"></div>
+        <button class="btn btn-sub" style="margin-bottom:10px;" onclick="runGmailBridgeTest()">🔍 個人Gmail接続テスト</button><br>
+        <label style="font-size:11.5px;font-weight:700;">LINEチャネルアクセストークン</label>
+        <input class="inp" id="cfgLineToken" type="password">
+        <label style="font-size:11.5px;font-weight:700;">公式LINE 友だち追加URL（招待QRコード用）</label>
+        <input class="inp" id="cfgLineAddUrl" placeholder="https://line.me/R/ti/p/@...">
+        <button class="btn btn-send" onclick="saveExternalConfig()">設定を保存</button>
+      </div>
+      <div class="settings-box">
+        <h3>💬 Googleチャット スペース・DM 通知対象設定</h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">※新しく作成されたスペースは自動で「対象外」になります。必要なスペースだけ「すべて」または「条件付」に変更してください（自分への新規DMは自動で「すべて」になります）。</div>
+        <input type="search" id="cfgSpaceSearchInput" class="inp" placeholder="🔍 スペース名・DM名で検索..." oninput="onSettingsSpaceSearch(this.value)">
+        <table class="space-table">
+          <thead><tr><th>スペース / DM名</th><th style="width:95px;">通知条件</th></tr></thead>
+          <tbody id="spaceSettingsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PC画面「サブ表示」サイドパネル -->
+  <div id="sideDockPane" class="side-dock-pane">
+    <div class="dock-header" onmousedown="startSideDockDrag(event,false)" ontouchstart="startSideDockDrag(event,true)">
+      <div class="dock-tabs" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+        <button class="dock-tab-btn" id="dtab_task" onclick="switchDockTab('task')">✅タスク</button>
+        <button class="dock-tab-btn active" id="dtab_chat" onclick="switchDockTab('chat')">💬チャット</button>
+        <button class="dock-tab-btn" id="dtab_line" onclick="switchDockTab('line')">🟢LINE</button>
+        <button class="dock-tab-btn" id="dtab_mail" onclick="switchDockTab('mail')">📧メール</button>
+        <button class="dock-tab-btn" id="dtab_transfer" onclick="switchDockTab('transfer')">📝転記</button>
+        <button class="dock-tab-btn" id="dtab_links" onclick="switchDockTab('links')">🔗リンク</button>
+        <button class="dock-tab-btn" id="dtab_settings" onclick="switchDockTab('settings')">⚙️設定</button>
+      </div>
+      <div style="display:flex;gap:3px;flex-shrink:0;" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+        <button class="dock-close-btn" id="dockResetPosBtn" style="display:none;" onclick="resetSideDockPosition()" title="元の右端位置に戻す">↩</button>
+        <button class="dock-close-btn" onclick="toggleSideDock(false)">✕</button>
+      </div>
+    </div>
+    <div id="sideDockBody" class="dock-body"></div>
+  </div>
+</div>
+
+<!-- 🤖 ワンボタン統合AIアシスタント（大きなチャット窓なし・1行スリムバー設計） -->
+<div class="ai-single-dock">
+  <div id="aiSlimPill" class="ai-slim-pill">
+    <span id="aiSlimText" class="ai-slim-text">🎙️ お話しください...</span>
+    <span id="aiSlimConfirmBtns" class="hidden" style="display:inline-flex;gap:4px;">
+      <button type="button" class="ai-mini-btn ai-mini-yes" onclick="confirmPendingAiAction()">はい</button>
+      <button type="button" class="ai-mini-btn ai-mini-no" onclick="cancelPendingAiAction()">いいえ</button>
+    </span>
+    <button type="button" class="ai-mini-btn ai-mini-no" style="padding:3px 7px;" onclick="stopAllAiVoiceAndReset()" title="停止">✕</button>
+  </div>
+  <button type="button" id="aiOneBtn" class="ai-one-btn" onclick="toggleAiHandsfreeVoice()" title="タップして音声会話・操作">🤖 AI</button>
+</div>
+
+    <!-- 各種モーダルウィンドウ -->
+<div id="emojiModal" class="modal-bg" onclick="if(event.target===this) closeModal('emojiModal')">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong style="font-size:14px;">😊 スタンプを選択</strong>
+      <button class="btn btn-sub" onclick="closeModal('emojiModal')">閉じる</button>
+    </div>
+    <div id="emojiCatTabs" class="emoji-cat-tabs"></div>
+    <div id="emojiModalBody"></div>
+  </div>
+</div>
+
+<div id="mentionModal" class="modal-bg" onclick="if(event.target===this) closeModal('mentionModal')">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong style="font-size:14px;">📣 スペース参加者からメンション追加</strong>
+      <button class="btn btn-sub" onclick="closeModal('mentionModal')">閉じる</button>
+    </div>
+    <input type="search" id="mentionSearchInp" class="inp" placeholder="🔍 名前・メールアドレスで検索..." oninput="filterMentionMemberList(this.value)">
+    <div id="mentionMemberList"><div class="empty">読み込み中...</div></div>
+  </div>
+</div>
+
+<div id="composeModal" class="modal-bg" onclick="if(event.target===this) closeModal('composeModal')">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong id="composeModalTitle" style="font-size:14px;">✉️ 新規送信</strong>
+      <button class="btn btn-sub" onclick="closeModal('composeModal')">閉じる</button>
+    </div>
+    <div id="composeBody"></div>
+  </div>
+</div>
+
+<div id="calEditModal" class="modal-bg" onclick="if(event.target===this) closeModal('calEditModal')">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong id="calModalTitle" style="font-size:14px;">📅 予定・タスク編集</strong>
+      <button class="btn btn-sub" onclick="closeModal('calEditModal')">閉じる</button>
+    </div>
+    <div id="calModalBody"></div>
+  </div>
+</div>
+
+<div id="clockPickerModal" class="modal-bg" style="z-index:95;" onclick="if(event.target===this) closeClockPicker()">
+  <div class="modal-card" style="max-width:340px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong id="clockPickerTitle" style="font-size:14px;">🕒 時刻を選択</strong>
+      <button type="button" class="btn btn-sub" onclick="closeClockPicker()">閉じる</button>
+    </div>
+    <div class="clock-modal-head">
+      <button type="button" id="clockSegHour" class="clock-seg-btn active" onclick="setClockPickerStage('hour')">09</button>
+      <span style="font-size:24px;font-weight:900;color:#475569;">:</span>
+      <button type="button" id="clockSegMin" class="clock-seg-btn" onclick="setClockPickerStage('min')">00</button>
+    </div>
+    <div id="clockStepHint" style="text-align:center;font-size:11.5px;font-weight:800;color:#0d9488;margin-bottom:8px;">① 「時（0〜23時）」をタップまたはなぞって選択</div>
+    <div id="clockDialWrap" class="clock-dial-wrap">
+      <div class="clock-center-dot"></div>
+      <div id="clockHand" class="clock-hand"><div class="clock-hand-tip"></div></div>
+      <div id="clockNumbersLayer"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:6px;">
+      <button type="button" class="btn btn-sub" onclick="clearClockPickerTime()">時刻クリア（終日）</button>
+      <button type="button" class="btn btn-send" style="background:#0d9488;" onclick="confirmClockPicker()">この時刻で決定</button>
+    </div>
+  </div>
+</div>
+
+<div id="taskDateModal" class="modal-bg" onclick="if(event.target===this) closeModal('taskDateModal')">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong style="font-size:14px;">📅 タスク実行日を変更</strong>
+      <button class="btn btn-sub" onclick="closeModal('taskDateModal')">閉じる</button>
+    </div>
+    <div id="taskDateModalBody"></div>
+  </div>
+</div>
+
+<script>
+// =========================================================================
+// 🌐 GitHub Pages ⇔ Google Apps Script 外部通信ブリッジ（google.script.run 互換）
+// =========================================================================
+var GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwGjV7akJpoxnkS1RrHEMLNxix_u9Lvse7VeEg8yMKBcKUDOpl4PdvkE04JD5JGCq7BEQ/exec';
+var COCKPIT_API_SECRET = 'shibata_cockpit_2026_secret';
+
+(function setupGasFetchBridge() {
+  if (window.google && window.google.script && window.google.script.run) return;
+  function createRunner(successFn, failureFn) {
+    return new Proxy({}, {
+      get: function(_, prop) {
+        if (prop === 'withSuccessHandler') {
+          return function(fn) { return createRunner(fn, failureFn); };
+        }
+        if (prop === 'withFailureHandler') {
+          return function(fn) { return createRunner(successFn, fn); };
+        }
+        return function() {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(GAS_WEBAPP_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              token: COCKPIT_API_SECRET,
+              fn: String(prop),
+              args: args
+            })
+          })
+          .then(function(res) { return res.text(); })
+          .then(function(txt) {
+            var parsed = null;
+            try { parsed = JSON.parse(txt); } catch (e) {
+              throw new Error('GAS応答の解析に失敗しました: ' + txt.slice(0, 120));
+            }
+            if (!parsed || parsed.ok === false) {
+              throw new Error((parsed && parsed.error) ? parsed.error : 'GAS通信エラー');
+            }
+            if (typeof successFn === 'function') successFn(parsed.result);
+          })
+          .catch(function(err) {
+            if (typeof failureFn === 'function') {
+              failureFn(err);
+            } else {
+              console.error('GAS Bridge Error:', err);
+            }
+          });
+        };
+      }
+    });
+  }
+  window.google = window.google || {};
+  window.google.script = window.google.script || {};
+  window.google.script.run = createRunner(null, null);
+})();
+
+// =========================================================================
+// 基本状態・定数管理
+// =========================================================================
+var APP_DATA = { chats: [], lines: [], mails: [], tasks: [], calendarItems: [], transfers: [], spaces: [], links: [], config: { mentionRules: [], includeAllMention: false } };
+var CURRENT_MENU = 'chat';
+var CURRENT_STATUS = 'unreplied';
+var CURRENT_TASK_STATUS = 'all';
+var CURRENT_TRANSFER_STATUS = 'pending';
+var IS_DEMO = false;
+var IS_SYNCING = false;
+var LAST_SYNC_OK_AT = 0;
+var CURRENT_EMOJI_TARGET = null;
+var CURRENT_EMOJI_CAT = 'all';
+var CURRENT_MENTION_TARGET = null;
+var CURRENT_MENTION_MEMBERS = [];
+var SPACE_SEARCH_QUERY = '';
+var SETTINGS_SPACE_QUERY = '';
+var SELECTED_ROOM = null;
+var ACTIVE_TARGET_MSG_ID = null;
+var LOADED_FULL_ROOMS = {};
+var EXPANDED_THREADS = {};
+var UNREPLIED_BAR_COLLAPSED = false;
+var SELECTED_TRANSFER_IDS = {};
+var TRANSFER_SEARCH_QUERY = {};
+
+// PCサブ表示（サイドドック）状態
+var SIDE_DOCK_OPEN = false;
+var SIDE_DOCK_TAB = 'chat';
+var DOCK_SELECTED_ROOM = null;
+var DOCK_ACTIVE_TARGET_MSG_ID = null;
+var DOCK_STATUS_TAB = 'unreplied';
+var DOCK_TASK_STATUS_TAB = 'all';
+var DOCK_TRANSFER_STATUS_TAB = 'pending';
+var DOCK_SPACE_SEARCH = '';
+
+// 音声案内・ワンボタンハンズフリーAI状態
+var VOICE_AUTO_READ = (localStorage.getItem('cockpit_voice_auto_read') === '1');
+var KNOWN_UNREAD_IDS = {};
+var INITIAL_UNREAD_SEEDED = false;
+var AI_HANDSFREE_ACTIVE = false;
+var AI_RECOGNITION = null;
+var AI_IS_LISTENING = false;
+var AI_IS_SPEAKING = false;
+var AI_PENDING_ACTION = null;
+
+// カレンダー状態
+var CAL_START_DATE = getTodayStrClient();
+var CAL_NUM_DAYS = 1;
+var CAL_ITEM_FILTER = 'all';
+var CAL_ALLDAY_EXPANDED = false;
+var CAL_ITEMS_BY_ID = {};
+var TASKS_BY_ID = {};
+var DOCK_CAL_ITEMS_BY_ID = {};
+var DOCK_TASKS_BY_ID = {};
+var CAL_RANGE_ITEMS = [];
+var LAST_FETCHED_CAL_KEY = '';
+var CAL_GUEST_EMAILS = [];
+var CAL_EDIT_COLOR_ID = '';
+var CAL_EDIT_WEEKDAYS = [];
+
+// 時計ピッカー状態
+var CLOCK_PICKER_TARGET_INPUT = '';
+var CLOCK_PICKER_STAGE = 'hour';
+var CLOCK_PICKER_HOUR = 9;
+var CLOCK_PICKER_MIN = 0;
+
+var COLOR_PALETTE = [
+  { id: '', name: '標準', hex: '#8e24aa' },
+  { id: '11', name: 'トマト', hex: '#d50000' },
+  { id: '4', name: 'フラミンゴ', hex: '#e67c73' },
+  { id: '6', name: 'ミカン', hex: '#f4511e' },
+  { id: '5', name: 'バナナ', hex: '#f6bf26' },
+  { id: '2', name: 'セージ', hex: '#33b679' },
+  { id: '10', name: 'バジル', hex: '#0b8043' },
+  { id: '7', name: 'ピーコック', hex: '#039be5' },
+  { id: '9', name: 'ブルーベリー', hex: '#3f51b5' },
+  { id: '1', name: 'ラベンダー', hex: '#7986cb' },
+  { id: '3', name: 'ブドウ', hex: '#8e24aa' },
+  { id: '8', name: 'グラファイト', hex: '#616161' }
+];
+
+var QUICK_EMOJIS = ['👍', '🙏', '✅', '👀', '😊', '🎉', '❤️', '🔥'];
+var EMOJI_CATEGORIES = [
+  { id: 'thanks', label: '🙏 感謝・了解', list: ['👍', '🙏', '✅', '🙆‍♂️', '🙆‍♀️', '👌', '🫡', '🙇‍♂️', '🙇‍♀️', '👏', '💯', '✨', '🤝', '💪', '🌟', '🎉', '🎊', '🏆'] },
+  { id: 'face', label: '😊 表情', list: ['😊', '😄', '😁', '😆', '😅', '😂', '🤣', '🥹', '😍', '🥰', '😌', '😉', '🤔', '🧐', '😮', '😲', '😢', '😭', '😓', '💦', '😱', '🤯', '😴', '🥳'] },
+  { id: 'work', label: '💼 業務・連絡', list: ['👀', '📌', '📝', '📅', '⏰', '📢', '📣', '💡', '🔍', '📎', '📁', '📊', '📈', '💻', '📱', '☎️', '✉️', '🚀', '⚡', '🔥', '⚠️', '❓', '❗', '⭕'] },
+  { id: 'heart', label: '❤️ ハート・季節', list: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🤍', '💖', '💕', '💓', '🌸', '🌻', '🍁', '❄️', '☀️', '☔', '🌈', '☕', '🍵', '🍰', '🍻', '🎁', '💐', '🍀'] }
+];
+
+  function isPcScreen() {
+  return window.innerWidth >= 900;
+}
+
+function getTodayStrClient() {
+  var d = new Date();
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+
+function addDaysStrClient(dateStr, offset) {
+  var p = String(dateStr || getTodayStrClient()).split('-');
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  d.setDate(d.getDate() + offset);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+
+function formatDateHeadingJP(dateStr) {
+  var p = String(dateStr).split('-');
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  var w = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
+  return Number(p[1]) + '/' + Number(p[2]) + '(' + w + ')';
+}
+
+function formatTimeOnlyJP(isoStr) {
+  if (!isoStr) return '';
+  var d = new Date(isoStr);
+  if (isNaN(d.getTime())) return '';
+  return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+}
+
+function formatSmartRoomTimeJP(isoStr) {
+  if (!isoStr) return '';
+  var d = new Date(isoStr);
+  if (isNaN(d.getTime())) return '';
+  var today = getTodayStrClient();
+  var ds = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  if (ds === today) {
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  return (d.getMonth() + 1) + '/' + d.getDate();
+}
+
+function formatChatDividerDateJP(isoStr) {
+  if (!isoStr) return '';
+  var d = new Date(isoStr);
+  if (isNaN(d.getTime())) return '';
+  var today = getTodayStrClient();
+  var ds = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  var w = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
+  if (ds === today) return '今日（' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + w + '曜日）';
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日（' + w + '曜日）';
+}
+
+function showToast(msg, ms) {
+  var bar = document.getElementById('toastBar');
+  document.getElementById('toastText').textContent = msg;
+  bar.style.display = 'inline-flex';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(function() { bar.style.display = 'none'; }, ms || 3600);
+}
+function hideToast() { document.getElementById('toastBar').style.display = 'none'; }
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+function escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function linkifyHtml(s) {
+  var safe = escapeHtml(s);
+  return safe.replace(/(https?:\/\/[^\s<>"'）)]+)/g, function(url) {
+    return '<a class="auto-link" href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + '</a>';
+  });
+}
+
+function applyAppDisplayName() {
+  var name = (APP_DATA.config && APP_DATA.config.appDisplayName) ? String(APP_DATA.config.appDisplayName).trim() : '柴田大輝';
+  if (!name) name = '柴田大輝';
+  var logoEl = document.getElementById('appLogoName');
+  if (logoEl) logoEl.textContent = name;
+  document.title = name;
+}
+
+function getMyDisplayName() {
+  var name = (APP_DATA.config && APP_DATA.config.appDisplayName) ? String(APP_DATA.config.appDisplayName).trim() : '柴田大輝';
+  return name || '柴田大輝';
+}
+
+window.onload = function() {
+  if (isPcScreen()) {
+    CURRENT_MENU = 'taskcal';
+    CAL_NUM_DAYS = 5;
+  } else {
+    CURRENT_MENU = 'chat';
+    CAL_NUM_DAYS = 1;
+  }
+  updateVoiceAutoReadBtnUi();
+  updateWorkspaceLayoutClasses();
+
+  var savedDock = localStorage.getItem('cockpit_side_dock_open');
+  if (isPcScreen() && savedDock === '1') {
+    SIDE_DOCK_OPEN = true;
+    updateWorkspaceLayoutClasses();
+    renderSideDock();
+  }
+
+  window.addEventListener('resize', function() {
+    updateWorkspaceLayoutClasses();
+  });
+
+  // タブ復帰時の無限スピナー防止（3秒以上経過時のみ静かに最新同期）
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible' && !IS_DEMO && !IS_SYNCING) {
+      if (Date.now() - LAST_SYNC_OK_AT > 3000) {
+        syncLatest(true, false);
+      }
+    }
+  });
+
+  // 最初はキャッシュから即座に画面描画
+  google.script.run
+    .withSuccessHandler(function(data) {
+      applyServerData(data);
+      updateSyncBadge('キャッシュ表示中...');
+      syncLatest(true, false);
+    })
+    .withFailureHandler(function(err) {
+      updateSyncBadge('初回読込中...');
+      syncLatest(false, true);
+    })
+    .getInitialCachedData();
+
+  setInterval(function() {
+    if (!IS_DEMO && !IS_SYNCING) {
+      syncLatest(true, false);
+    }
+  }, 60000);
+};
+
+function updateSyncBadge(txt) {
+  var el = document.getElementById('syncIndicator');
+  if (el) el.textContent = txt ? ('[' + txt + ']') : '';
+}
+
+function updateWorkspaceLayoutClasses() {
+  var shell = document.getElementById('workspaceShell');
+  var splitWrap = document.getElementById('taskCalSplitWrap');
+  var dockBtn = document.getElementById('pcDockToggleBtn');
+  if (!shell || !splitWrap) return;
+
+  if (isPcScreen()) {
+    shell.classList.add('is-pc-wide');
+    if (SIDE_DOCK_OPEN) {
+      shell.classList.add('has-side-dock');
+      if (dockBtn) dockBtn.classList.add('dock-active');
+    } else {
+      shell.classList.remove('has-side-dock');
+      if (dockBtn) dockBtn.classList.remove('dock-active');
+    }
+    if (CURRENT_MENU === 'taskcal') {
+      splitWrap.classList.add('pc-split-task-cal');
+    } else {
+      splitWrap.classList.remove('pc-split-task-cal');
+    }
+  } else {
+    shell.classList.remove('is-pc-wide');
+    shell.classList.remove('has-side-dock');
+    splitWrap.classList.remove('pc-split-task-cal');
+    if (dockBtn) dockBtn.classList.remove('dock-active');
+  }
+}
+
+function setLoadingState(btnId, isLoading, loadingText, normalText) {
+  var btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.disabled = isLoading;
+  if (isLoading && loadingText) btn.textContent = loadingText;
+  if (!isLoading && normalText) btn.textContent = normalText;
+}
+
+function syncLatest(silent, showSpinner) {
+  if (IS_DEMO) { renderAll(); return; }
+  if (IS_SYNCING) return;
+  IS_SYNCING = true;
+  if (showSpinner) setLoadingState('reloadBtn', true, '🔄 同期中...', '🔄 更新');
+  updateSyncBadge('同期中...');
+
+  var syncGuardTimer = setTimeout(function() {
+    if (IS_SYNCING) {
+      IS_SYNCING = false;
+      setLoadingState('reloadBtn', false, '', '🔄 更新');
+      updateSyncBadge('タイムアウト復旧');
+    }
+  }, 25000);
+
+  google.script.run
+    .withSuccessHandler(function(data) {
+      clearTimeout(syncGuardTimer);
+      IS_SYNCING = false;
+      LAST_SYNC_OK_AT = Date.now();
+      setLoadingState('reloadBtn', false, '', '🔄 更新');
+      applyServerData(data);
+      var d = new Date();
+      updateSyncBadge(('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '更新');
+      if (!silent) showToast('✅ 最新情報に更新しました');
+    })
+    .withFailureHandler(function(err) {
+      clearTimeout(syncGuardTimer);
+      IS_SYNCING = false;
+      setLoadingState('reloadBtn', false, '', '🔄 更新');
+      updateSyncBadge('同期エラー');
+      var gErr = document.getElementById('globalErrorBox');
+      gErr.textContent = '⚠️ 同期エラー: ' + (err && err.message ? err.message : err);
+      gErr.classList.remove('hidden');
+    })
+    .syncLatestDashboardData();
+}
+
+function applyServerData(data) {
+  if (!data) return;
+  APP_DATA = data;
+  if (!APP_DATA.links) APP_DATA.links = [];
+  if (!APP_DATA.calendarItems) APP_DATA.calendarItems = [];
+  CAL_RANGE_ITEMS = APP_DATA.calendarItems.slice();
+  document.getElementById('globalErrorBox').classList.add('hidden');
+  applyAppDisplayName();
+  checkAndAnnounceNewMessagesVoice();
+  renderAll();
+  if ((CURRENT_MENU === 'calendar' || CURRENT_MENU === 'taskcal') && LAST_FETCHED_CAL_KEY) {
+    ensureCalendarRangeLoaded(true);
+  }
+}
+
+function toggleDemoMode() {
+  IS_DEMO = !IS_DEMO;
+  var btn = document.getElementById('demoBtn');
+  if (IS_DEMO) {
+    btn.classList.add('on');
+    btn.textContent = '🧪 デモON';
+    APP_DATA = buildDemoData();
+    CAL_RANGE_ITEMS = APP_DATA.calendarItems.slice();
+    SELECTED_ROOM = null;
+    DOCK_SELECTED_ROOM = null;
+    applyAppDisplayName();
+    renderAll();
+  } else {
+    btn.classList.remove('on');
+    btn.textContent = '🧪 デモOFF';
+    SELECTED_ROOM = null;
+    DOCK_SELECTED_ROOM = null;
+    syncLatest(false, true);
+  }
+}
+
+function buildDemoData() {
+  var now = new Date();
+  var t0 = now.toISOString();
+  var t1 = new Date(now.getTime() - 25 * 60000).toISOString();
+  var t2 = new Date(now.getTime() - 90 * 60000).toISOString();
+  var today = getTodayStrClient();
+  var tomorrow = addDaysStrClient(today, 1);
+
+  return {
+    chats: [
+      { id: 'c1', roomId: 'spaces/AAA111', roomName: '営業企画チーム', roomType: 'SPACE', isDm: false, sender: '佐藤 健太', text: 'お疲れ様です！明日の14時からの定例MTGの資料、確認できましたでしょうか？\nhttps://docs.google.com/spreadsheets/', timestamp: t1, status: 'unreplied', threadName: 'spaces/AAA111/threads/t1', reactions: [{ emoji: '👀', count: 1 }] },
+      { id: 'c2', roomId: 'spaces/AAA111', roomName: '営業企画チーム', roomType: 'SPACE', isDm: false, sender: '柴田大輝', text: 'ありがとうございます！今夜中にチェックしてコメント入れます。', timestamp: t0, status: 'replied', isMine: true, threadName: 'spaces/AAA111/threads/t1', reactions: [{ emoji: '👍', count: 2 }] },
+      { id: 'c3', roomId: 'spaces/BBB222', roomName: '鈴木 美咲', roomType: 'DIRECT_MESSAGE', isDm: true, sender: '鈴木 美咲', text: '先ほどお電話した件、見積書のPDFをお送りします！', timestamp: t2, status: 'unreplied', threadName: 'spaces/BBB222/threads/t2', reactions: [] }
+    ],
+    lines: [
+      { id: 'l1', userId: 'U_DEMO_01', sender: '田中 様（VIP顧客）', text: '来週の火曜日か水曜日の午後で打ち合わせお願いできますか？', timestamp: t1, status: 'unreplied', isMine: false },
+      { id: 'l2', userId: 'U_DEMO_01', sender: '柴田大輝', text: 'ご連絡ありがとうございます！確認してすぐ折り返します。', timestamp: t0, status: 'replied', isMine: true }
+    ],
+    mails: [
+      { id: 'm1', threadId: 'th1', sender: '山田商事 広報 <info@example.com>', subject: '【ご確認】来月のイベント共催の件', snippet: 'お世話になっております。来月の合同イベントの件でご連絡いたしました。', fullBody: 'お世話になっております。\n来月の合同イベントの件でご連絡いたしました。\n企画書のドラフトをお送りいたしますので、ご確認のほどよろしくお願いいたします。', timestamp: t2, status: 'unreplied' }
+    ],
+    tasks: [
+      { id: 'tk1', listId: 'list1', title: '営業定例MTGの資料レビュー', notes: 'スペース: 営業企画チーム\nhttps://docs.google.com/', due: today, startTime: '14:00', endTime: '15:00', quadrant: 'do_now', position: '00001', status: 'needsAction', isOverdue: false, assigner: '佐藤 健太' },
+      { id: 'tk2', listId: 'list1', title: '田中様へ打ち合わせ候補日の連絡', notes: '公式LINEより依頼', due: today, startTime: '16:30', endTime: '17:00', quadrant: 'quick', position: '00002', status: 'needsAction', isOverdue: false, assigner: '田中 様' },
+      { id: 'tk3', listId: 'list1', title: '来月のイベント企画書作成', notes: '', due: tomorrow, startTime: '', endTime: '', quadrant: 'plan', position: '00003', status: 'needsAction', isOverdue: false, assigner: '' }
+    ],
+    calendarItems: [
+      { id: 'ev1', itemType: 'event', title: '週次定例ミーティング', dateStr: today, startTime: '10:00', endTime: '11:00', isAllDay: false, description: 'オンライン開催', location: 'Google Meet', colorId: '7', guests: [] },
+      { id: 'ev2', itemType: 'event', title: 'クライアント訪問（渋谷）', dateStr: today, startTime: '15:00', endTime: '16:30', isAllDay: false, description: '', location: '渋谷ヒカリエ', colorId: '6', guests: [] },
+      { id: 'ev3', itemType: 'event', title: '月次締め日', dateStr: tomorrow, startTime: '', endTime: '', isAllDay: true, description: '', location: '', colorId: '11', guests: [] }
+    ],
+    transfers: [
+      { id: 'tr1', title: '2026/12/10 田中様との電話メモ', text: '・来週火曜または水曜の14時〜で調整希望\n・見積書の改訂版もあわせて持参する', timestamp: t1, status: 'pending', targetSpace: 'spaces/AAA111' }
+    ],
+    spaces: [
+      { name: 'spaces/AAA111', displayName: '営業企画チーム', spaceType: 'SPACE', mode: 'all' },
+      { name: 'spaces/BBB222', displayName: '鈴木 美咲', spaceType: 'DIRECT_MESSAGE', mode: 'all' }
+    ],
+    links: [
+      { id: 'lk1', title: '案件管理マスターシート', url: 'https://docs.google.com/spreadsheets/' },
+      { id: 'lk2', title: 'Google カレンダー', url: 'https://calendar.google.com/' }
+    ],
+    config: { appDisplayName: '柴田大輝', mobileEmailAlert: false, mentionRules: ['柴田'], includeAllMention: true }
+  };
+}
+
+// =========================================================================
+// 🔊 新着音声通知 ＆ 🤖 ワンボタン完全ハンズフリー連続AI会話エンジン
+// =========================================================================
+function updateVoiceAutoReadBtnUi() {
+  var btn = document.getElementById('voiceAutoReadBtn');
+  if (!btn) return;
+  if (VOICE_AUTO_READ) {
+    btn.classList.add('voice-on');
+    btn.textContent = '🔊 音声通知ON';
+  } else {
+    btn.classList.remove('voice-on');
+    btn.textContent = '🔊 音声通知OFF';
+  }
+}
+
+function toggleVoiceAutoRead() {
+  VOICE_AUTO_READ = !VOICE_AUTO_READ;
+  localStorage.setItem('cockpit_voice_auto_read', VOICE_AUTO_READ ? '1' : '0');
+  updateVoiceAutoReadBtnUi();
+  if (VOICE_AUTO_READ) {
+    speakText('新着メッセージの音声通知をオンにしました。');
+  } else {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    showToast('🔇 音声通知をオフにしました');
+  }
+}
+
+function checkAndAnnounceNewMessagesVoice() {
+  var allUnreplied = [];
+  (APP_DATA.chats || []).forEach(function(m) {
+    if (m.status === 'unreplied' && !m.isMine) allUnreplied.push({ id: 'c_' + m.id, label: 'Googleチャットで' + (m.sender || '相手') + 'さんから新着メッセージがあります。' });
+  });
+  (APP_DATA.lines || []).forEach(function(m) {
+    if (m.status === 'unreplied' && !m.isMine) allUnreplied.push({ id: 'l_' + m.id, label: '公式LINEで' + (m.sender || 'お客様') + 'さんからメッセージが届きました。' });
+  });
+  (APP_DATA.mails || []).forEach(function(m) {
+    if (m.status === 'unreplied') allUnreplied.push({ id: 'm_' + m.id, label: 'Gmailで' + (m.sender || '差出人') + 'さんからメールが届きました。' });
+  });
+
+  if (!INITIAL_UNREAD_SEEDED) {
+    allUnreplied.forEach(function(item) { KNOWN_UNREAD_IDS[item.id] = true; });
+    INITIAL_UNREAD_SEEDED = true;
+    return;
+  }
+
+  var newlyArrived = [];
+  allUnreplied.forEach(function(item) {
+    if (!KNOWN_UNREAD_IDS[item.id]) {
+      KNOWN_UNREAD_IDS[item.id] = true;
+      newlyArrived.push(item);
+    }
+  });
+
+  if (VOICE_AUTO_READ && newlyArrived.length > 0 && !AI_HANDSFREE_ACTIVE) {
+    speakText(newlyArrived[0].label);
+  }
+}
+
+function setAiSlimStatus(text, showConfirm) {
+  var pill = document.getElementById('aiSlimPill');
+  var txtEl = document.getElementById('aiSlimText');
+  var cfgEl = document.getElementById('aiSlimConfirmBtns');
+  if (!pill || !txtEl) return;
+  if (!text) {
+    pill.classList.remove('show');
+    return;
+  }
+  txtEl.textContent = text;
+  if (showConfirm) {
+    cfgEl.classList.remove('hidden');
+  } else {
+    cfgEl.classList.add('hidden');
+  }
+  pill.classList.add('show');
+}
+
+function updateAiOneButtonUi(isListening) {
+  var btn = document.getElementById('aiOneBtn');
+  if (!btn) return;
+  if (isListening) {
+    btn.classList.add('listening');
+    btn.textContent = '🛑 停止';
+  } else if (AI_HANDSFREE_ACTIVE) {
+    btn.classList.remove('listening');
+    btn.textContent = '🤖 会話中';
+  } else {
+    btn.classList.remove('listening');
+    btn.textContent = '🤖 AI';
+  }
+}
+
+function toggleAiHandsfreeVoice() {
+  if (AI_HANDSFREE_ACTIVE || AI_IS_LISTENING || AI_IS_SPEAKING) {
+    stopAllAiVoiceAndReset();
+    return;
+  }
+  AI_HANDSFREE_ACTIVE = true;
+  AI_PENDING_ACTION = null;
+  startAiListeningCycle();
+}
+
+function stopAllAiVoiceAndReset() {
+  AI_HANDSFREE_ACTIVE = false;
+  AI_IS_LISTENING = false;
+  AI_IS_SPEAKING = false;
+  AI_PENDING_ACTION = null;
+  if (AI_RECOGNITION) {
+    try { AI_RECOGNITION.abort(); } catch (e) {}
+  }
+  if (window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  updateAiOneButtonUi(false);
+  setAiSlimStatus('', false);
+}
+
+function startAiListeningCycle() {
+  if (!AI_HANDSFREE_ACTIVE) return;
+  var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    setAiSlimStatus('⚠️ このブラウザは音声認識に非対応です', false);
+    AI_HANDSFREE_ACTIVE = false;
+    updateAiOneButtonUi(false);
+    return;
+  }
+
+  try {
+    if (AI_RECOGNITION) { try { AI_RECOGNITION.abort(); } catch (e) {} }
+    var rec = new SpeechRec();
+    rec.lang = 'ja-JP';
+    rec.interimResults = true;
+    rec.continuous = false;
+    AI_RECOGNITION = rec;
+
+    var finalTranscript = '';
+    var silenceTimer = null;
+
+    rec.onstart = function() {
+      AI_IS_LISTENING = true;
+      updateAiOneButtonUi(true);
+      if (AI_PENDING_ACTION) {
+        setAiSlimStatus('🎙️ 実行しますか？（「はい」または「いいえ」）', true);
+      } else {
+        setAiSlimStatus('🎙️ お話しください...（話し終わると自動送信）', false);
+      }
+    };
+
+    rec.onresult = function(event) {
+      var interim = '';
+      for (var i = event.resultIndex; i < event.results.length; i++) {
+        var t = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += t;
+        } else {
+          interim += t;
+        }
+      }
+      var preview = (finalTranscript + interim).trim();
+      if (preview) {
+        setAiSlimStatus('🗣️ 「' + preview + '」', !!AI_PENDING_ACTION);
+      }
+      clearTimeout(silenceTimer);
+      if (finalTranscript.trim()) {
+        silenceTimer = setTimeout(function() {
+          try { rec.stop(); } catch (e) {}
+        }, 900);
+      }
+    };
+
+    rec.onerror = function(event) {
+      AI_IS_LISTENING = false;
+      updateAiOneButtonUi(false);
+      if (event.error === 'not-allowed') {
+        setAiSlimStatus('⚠️ マイク許可が必要です（アドレスバー左から許可）', false);
+        AI_HANDSFREE_ACTIVE = false;
+        return;
+      }
+      if (event.error === 'no-speech' && AI_HANDSFREE_ACTIVE && !AI_IS_SPEAKING) {
+        setTimeout(function() { if (AI_HANDSFREE_ACTIVE) startAiListeningCycle(); }, 350);
+        return;
+      }
+      if (event.error !== 'aborted') {
+        setAiSlimStatus('⚠️ 音声認識エラー: ' + event.error, false);
+        AI_HANDSFREE_ACTIVE = false;
+      }
+    };
+
+    rec.onend = function() {
+      clearTimeout(silenceTimer);
+      AI_IS_LISTENING = false;
+      updateAiOneButtonUi(false);
+      var spoken = finalTranscript.trim();
+      if (!AI_HANDSFREE_ACTIVE) return;
+      if (spoken) {
+        handleAiSpokenUtterance(spoken);
+      } else if (!AI_IS_SPEAKING) {
+        setTimeout(function() { if (AI_HANDSFREE_ACTIVE) startAiListeningCycle(); }, 300);
+      }
+    };
+
+    rec.start();
+  } catch (err) {
+    AI_IS_LISTENING = false;
+    AI_HANDSFREE_ACTIVE = false;
+    updateAiOneButtonUi(false);
+    setAiSlimStatus('⚠️ マイク起動エラー: ' + err.message, false);
+  }
+}
+
+function speakText(text, onDone) {
+  if (!text) {
+    if (typeof onDone === 'function') onDone();
+    return;
+  }
+  if (!window.speechSynthesis) {
+    if (typeof onDone === 'function') onDone();
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    var uttr = new SpeechSynthesisUtterance(text);
+    uttr.lang = 'ja-JP';
+    uttr.rate = 1.08;
+    AI_IS_SPEAKING = true;
+    uttr.onend = function() {
+      AI_IS_SPEAKING = false;
+      if (typeof onDone === 'function') onDone();
+    };
+    uttr.onerror = function() {
+      AI_IS_SPEAKING = false;
+      if (typeof onDone === 'function') onDone();
+    };
+    window.speechSynthesis.speak(uttr);
+  } catch (e) {
+    AI_IS_SPEAKING = false;
+    if (typeof onDone === 'function') onDone();
+  }
+}
+
+function handleAiSpokenUtterance(utterance) {
+  var norm = utterance.replace(/[。、！!？?\s]/g, '');
+
+  // 実行確認待ち中の「はい / いいえ」判定
+  if (AI_PENDING_ACTION) {
+    if (/^(はい|うん|お願い|お願いします|実行|実行して|送って|送信|オッケー|OK|ok|いいよ|よろしく)$/.test(norm)) {
+      confirmPendingAiAction();
+      return;
+    }
+    if (/^(いいえ|いや|やめて|中止|キャンセル|だめ|ダメ|違う|ストップ)$/.test(norm)) {
+      cancelPendingAiAction();
+      return;
+    }
+  }
+
+  // 会話終了フレーズ
+  if (/^(終了|おわり|終わり|バイバイ|ありがとう|またね|ストップ)$/.test(norm)) {
+    setAiSlimStatus('👋 会話を終了しました', false);
+    speakText('はい、またいつでもお声がけください。', function() {
+      stopAllAiVoiceAndReset();
+    });
+    return;
+  }
+
+  AI_PENDING_ACTION = null;
+  setAiSlimStatus('⏳ 考え中: 「' + utterance + '」', false);
+
+  var ctx = {
+    today: getTodayStrClient(),
+    currentTab: CURRENT_MENU,
+    selectedRoom: SELECTED_ROOM,
+    unrepliedChats: (APP_DATA.chats || []).filter(function(m) { return m.status === 'unreplied' && !m.isMine; }).slice(0, 12).map(function(m) {
+      return { id: m.id, roomId: m.roomId, roomName: m.roomName, sender: m.sender, text: m.text, time: m.timestamp };
+    }),
+    unrepliedLines: (APP_DATA.lines || []).filter(function(m) { return m.status === 'unreplied' && !m.isMine; }).slice(0, 12).map(function(m) {
+      return { id: m.id, userId: m.userId, sender: m.sender, text: m.text, time: m.timestamp };
+    }),
+    unrepliedMails: (APP_DATA.mails || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 8).map(function(m) {
+      return { id: m.id, sender: m.sender, subject: m.subject, snippet: m.snippet };
+    }),
+    tasks: (APP_DATA.tasks || []).filter(function(t) { return t.status !== 'completed'; }).slice(0, 20).map(function(t) {
+      return { id: t.id, listId: t.listId, title: t.title, due: t.due, startTime: t.startTime, quadrant: t.quadrant };
+    }),
+    events: (CAL_RANGE_ITEMS || APP_DATA.calendarItems || []).slice(0, 25).map(function(ev) {
+      return { id: ev.id, title: ev.title, dateStr: ev.dateStr, startTime: ev.startTime, endTime: ev.endTime, isAllDay: ev.isAllDay };
+    })
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (!res || res.ok === false) {
+        var errMsg = (res && res.speech) ? res.speech : '応答を取得できませんでした。';
+        setAiSlimStatus('⚠️ ' + errMsg, false);
+        speakText(errMsg, function() {
+          if (AI_HANDSFREE_ACTIVE) startAiListeningCycle();
+        });
+        return;
+      }
+
+      if (res.requireConfirm && res.action) {
+        AI_PENDING_ACTION = res.action;
+        var cSpeech = res.confirmSpeech || res.speech || 'この操作を実行してよろしいですか？';
+        setAiSlimStatus('❓ ' + cSpeech, true);
+        speakText(cSpeech + '。よろしければ「はい」とお答えください。', function() {
+          if (AI_HANDSFREE_ACTIVE) startAiListeningCycle();
+        });
+        return;
+      }
+
+      if (res.action && res.action.type && res.action.type !== 'chat_only' && res.action.type !== 'none') {
+        executeAiActionNow(res.action);
+      }
+
+      var replySpeech = res.speech || '了解しました。';
+      setAiSlimStatus('🔊 ' + replySpeech, false);
+      speakText(replySpeech, function() {
+        if (AI_HANDSFREE_ACTIVE) startAiListeningCycle();
+      });
+    })
+    .withFailureHandler(function(err) {
+      var msg = '通信エラーが発生しました。';
+      setAiSlimStatus('⚠️ ' + msg, false);
+      speakText(msg, function() {
+        if (AI_HANDSFREE_ACTIVE) startAiListeningCycle();
+      });
+    })
+    .processAiAgentCommand(utterance, ctx);
+}
+
+function confirmPendingAiAction() {
+  var act = AI_PENDING_ACTION;
+  AI_PENDING_ACTION = null;
+  if (!act) return;
+  executeAiActionNow(act);
+  setAiSlimStatus('✅ 実行しました', false);
+  speakText('はい、実行しました。ほかにご用件はありますか？', function() {
+    if (AI_HANDSFREE_ACTIVE) startAiListeningCycle();
+  });
+}
+
+function cancelPendingAiAction() {
+  AI_PENDING_ACTION = null;
+  setAiSlimStatus('🚫 キャンセルしました', false);
+  speakText('かしこまりました、キャンセルしました。', function() {
+    if (AI_HANDSFREE_ACTIVE) startAiListeningCycle();
+  });
+}
+
+function executeAiActionNow(act) {
+  if (!act || !act.type) return;
+  var t = act.type;
+
+  if (t === 'switch_tab' && act.tab) {
+    var targetTab = act.tab;
+    if (isPcScreen() && (targetTab === 'task' || targetTab === 'calendar')) targetTab = 'taskcal';
+    if (!isPcScreen() && targetTab === 'taskcal') targetTab = 'task';
+    switchMenu(targetTab);
+    return;
+  }
+
+  if (t === 'draft_reply') {
+    if (act.channel === 'line' && act.targetId) {
+      switchMenu('line');
+      SELECTED_ROOM = act.targetId;
+      renderAll();
+      setTimeout(function() {
+        var inp = document.getElementById('lineRoomReplyInput');
+        if (inp) inp.value = act.text || '';
+      }, 100);
+    } else if (act.channel === 'chat' && act.targetId) {
+      switchMenu('chat');
+      SELECTED_ROOM = act.targetId;
+      renderAll();
+      setTimeout(function() {
+        var inp = document.getElementById('gchatRoomReplyInput');
+        if (inp) inp.value = act.text || '';
+      }, 100);
+    }
+    return;
+  }
+
+  if (t === 'send_line' && act.targetId && act.text) {
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).sendLineReplyFromApp(act.targetId, act.text);
+    return;
+  }
+
+  if (t === 'send_chat' && act.targetId && act.text) {
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).sendChatReplyFromApp(act.targetId, '', act.text, [], null);
+    return;
+  }
+
+  if (t === 'send_mail' && act.targetId && act.text) {
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).sendMailReplyFromApp(act.targetId, act.text, null);
+    return;
+  }
+
+  if (t === 'create_event' && act.targetName) {
+    var evPayload = {
+      title: act.targetName,
+      dateStr: act.dateStr || getTodayStrClient(),
+      startTime: act.startTime || '',
+      endTime: act.endTime || '',
+      isAllDay: !act.startTime
+    };
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).createCalendarItemFromApp(evPayload);
+    return;
+  }
+
+  if (t === 'create_task' && act.targetName) {
+    var tkPayload = {
+      title: act.targetName,
+      dateStr: act.dateStr || getTodayStrClient(),
+      startTime: act.startTime || '',
+      endTime: act.endTime || '',
+      isTask: true
+    };
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).createCalendarItemFromApp(tkPayload);
+    return;
+  }
+
+  if (t === 'complete_task' && act.targetId) {
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).setTaskCompletedFromApp(act.targetListId || '', act.targetId, true);
+  }
+}
+
+  // =========================================================================
+// メニュー切替・PCサブ表示（サイドドック）・全体描画
+// =========================================================================
+function switchMenu(menu) {
+  CURRENT_MENU = menu;
+  SELECTED_ROOM = null;
+  ACTIVE_TARGET_MSG_ID = null;
+
+  var allTabs = ['chat', 'taskcal', 'task', 'line', 'calendar', 'mail', 'transfer'];
+  allTabs.forEach(function(t) {
+    var el = document.getElementById('mtab_' + t);
+    if (el) el.classList.toggle('active', t === menu);
+  });
+  var linksBtn = document.getElementById('tabLinksBtn');
+  var cfgBtn = document.getElementById('tabCfgBtn');
+  if (linksBtn) linksBtn.classList.toggle('link-active', menu === 'links');
+  if (cfgBtn) cfgBtn.classList.toggle('active', menu === 'settings');
+
+  document.getElementById('channelView').classList.toggle('hidden', !(menu === 'chat' || menu === 'line' || menu === 'mail'));
+  document.getElementById('taskView').classList.toggle('hidden', !(menu === 'task' || menu === 'taskcal'));
+  document.getElementById('calendarView').classList.toggle('hidden', !(menu === 'calendar' || menu === 'taskcal'));
+  document.getElementById('transferView').classList.toggle('hidden', menu !== 'transfer');
+  document.getElementById('linksView').classList.toggle('hidden', menu !== 'links');
+  document.getElementById('settingsView').classList.toggle('hidden', menu !== 'settings');
+
+  updateWorkspaceLayoutClasses();
+
+  if (menu === 'calendar' || menu === 'taskcal') {
+    ensureCalendarRangeLoaded(false);
+  }
+  renderAll();
+}
+
+function setStatusTab(st) {
+  CURRENT_STATUS = st;
+  SELECTED_ROOM = null;
+  ACTIVE_TARGET_MSG_ID = null;
+  renderAll();
+}
+
+function setTaskStatusTab(st) {
+  CURRENT_TASK_STATUS = st;
+  renderAll();
+}
+
+function setTransferStatusTab(st) {
+  CURRENT_TRANSFER_STATUS = st;
+  renderAll();
+}
+
+function onRoomSearchInput(val) {
+  SPACE_SEARCH_QUERY = String(val || '').trim();
+  renderChannelView();
+}
+
+function onSettingsSpaceSearch(val) {
+  SETTINGS_SPACE_QUERY = String(val || '').trim();
+  renderSettingsView();
+}
+
+function toggleSideDock(forceState) {
+  if (!isPcScreen()) return;
+  SIDE_DOCK_OPEN = (typeof forceState === 'boolean') ? forceState : !SIDE_DOCK_OPEN;
+  localStorage.setItem('cockpit_side_dock_open', SIDE_DOCK_OPEN ? '1' : '0');
+  updateWorkspaceLayoutClasses();
+  if (SIDE_DOCK_OPEN) renderSideDock();
+}
+
+function switchDockTab(tab) {
+  SIDE_DOCK_TAB = tab;
+  DOCK_SELECTED_ROOM = null;
+  DOCK_ACTIVE_TARGET_MSG_ID = null;
+  renderSideDock();
+}
+
+function renderSideDock() {
+  if (!SIDE_DOCK_OPEN || !isPcScreen()) return;
+  var tabs = ['task', 'chat', 'line', 'mail', 'transfer', 'links', 'settings'];
+  tabs.forEach(function(t) {
+    var b = document.getElementById('dtab_' + t);
+    if (!b) return;
+    b.classList.remove('active', 'active-line');
+    if (t === SIDE_DOCK_TAB) {
+      b.classList.add(t === 'line' ? 'active-line' : 'active');
+    }
+  });
+
+  var body = document.getElementById('sideDockBody');
+  if (!body) return;
+
+  if (SIDE_DOCK_TAB === 'chat' || SIDE_DOCK_TAB === 'line' || SIDE_DOCK_TAB === 'mail') {
+    body.innerHTML = buildChannelHtmlForContainer(SIDE_DOCK_TAB, true);
+  } else if (SIDE_DOCK_TAB === 'task') {
+    body.innerHTML = buildTaskListHtmlForContainer(true);
+  } else if (SIDE_DOCK_TAB === 'transfer') {
+    body.innerHTML = buildTransferHtmlForContainer(true);
+  } else if (SIDE_DOCK_TAB === 'links') {
+    body.innerHTML = buildLinksHtmlForContainer();
+  } else if (SIDE_DOCK_TAB === 'settings') {
+    body.innerHTML = '<div class="empty">⚙️ 詳細設定は上部ヘッダーの「⚙️ 設定」ボタンから開けます。</div>';
+  }
+}
+
+function startSideDockDrag(ev, isTouch) {
+  if (!isPcScreen()) return;
+  var pane = document.getElementById('sideDockPane');
+  if (!pane) return;
+  var clientX = isTouch ? ev.touches[0].clientX : ev.clientX;
+  var clientY = isTouch ? ev.touches[0].clientY : ev.clientY;
+  var rect = pane.getBoundingClientRect();
+  var offsetX = clientX - rect.left;
+  var offsetY = clientY - rect.top;
+
+  pane.classList.add('is-floating');
+  var resetBtn = document.getElementById('dockResetPosBtn');
+  if (resetBtn) resetBtn.style.display = 'inline-block';
+
+  function onMove(e) {
+    var cx = isTouch ? e.touches[0].clientX : e.clientX;
+    var cy = isTouch ? e.touches[0].clientY : e.clientY;
+    var nx = Math.max(8, Math.min(window.innerWidth - rect.width - 8, cx - offsetX));
+    var ny = Math.max(54, Math.min(window.innerHeight - 80, cy - offsetY));
+    pane.style.left = nx + 'px';
+    pane.style.top = ny + 'px';
+    pane.style.right = 'auto';
+  }
+  function onEnd() {
+    document.removeEventListener(isTouch ? 'touchmove' : 'mousemove', onMove);
+    document.removeEventListener(isTouch ? 'touchend' : 'mouseup', onEnd);
+  }
+  document.addEventListener(isTouch ? 'touchmove' : 'mousemove', onMove);
+  document.addEventListener(isTouch ? 'touchend' : 'mouseup', onEnd);
+}
+
+function resetSideDockPosition() {
+  var pane = document.getElementById('sideDockPane');
+  if (!pane) return;
+  pane.classList.remove('is-floating');
+  pane.style.left = '';
+  pane.style.top = '';
+  pane.style.right = '';
+  var resetBtn = document.getElementById('dockResetPosBtn');
+  if (resetBtn) resetBtn.style.display = 'none';
+}
+
+function renderAll() {
+  updateAllBadges();
+  if (CURRENT_MENU === 'chat' || CURRENT_MENU === 'line' || CURRENT_MENU === 'mail') {
+    renderChannelView();
+  }
+  if (CURRENT_MENU === 'task' || CURRENT_MENU === 'taskcal') {
+    renderTaskView();
+  }
+  if (CURRENT_MENU === 'calendar' || CURRENT_MENU === 'taskcal') {
+    renderCalendarView();
+  }
+  if (CURRENT_MENU === 'transfer') {
+    renderTransferView();
+  }
+  if (CURRENT_MENU === 'links') {
+    renderLinksView();
+  }
+  if (CURRENT_MENU === 'settings') {
+    renderSettingsView();
+  }
+  if (SIDE_DOCK_OPEN && isPcScreen()) {
+    renderSideDock();
+  }
+}
+
+function updateAllBadges() {
+  var unChat = (APP_DATA.chats || []).filter(function(m) { return m.status === 'unreplied' && !m.isMine; }).length;
+  var unLine = (APP_DATA.lines || []).filter(function(m) { return m.status === 'unreplied' && !m.isMine; }).length;
+  var unMail = (APP_DATA.mails || []).filter(function(m) { return m.status === 'unreplied'; }).length;
+  var openTasks = (APP_DATA.tasks || []).filter(function(t) { return t.status !== 'completed' && t.quadrant !== 'drop'; }).length;
+  var pendTr = (APP_DATA.transfers || []).filter(function(t) { return (t.status || 'pending') === 'pending'; }).length;
+
+  setPillCount('badge_chat', unChat);
+  setPillCount('badge_line', unLine);
+  setPillCount('badge_mail', unMail);
+  setPillCount('badge_task', openTasks);
+  setPillCount('badge_taskcal', openTasks);
+  setPillCount('badge_transfer', pendTr);
+}
+
+function setPillCount(id, num) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = num;
+  el.classList.toggle('zero', num === 0);
+}
+
+// =========================================================================
+// チャット / LINE / メール 共通描画＆アクション
+// =========================================================================
+function renderChannelView() {
+  var ch = CURRENT_MENU;
+  var list = (ch === 'chat') ? (APP_DATA.chats || []) : (ch === 'line') ? (APP_DATA.lines || []) : (APP_DATA.mails || []);
+
+  var unCnt = list.filter(function(m) { return m.status === 'unreplied' && !m.isMine; }).length;
+  var igCnt = list.filter(function(m) { return m.status === 'ignored'; }).length;
+  var reCnt = list.filter(function(m) { return m.status === 'replied' && !m.isMine; }).length;
+
+  document.getElementById('cntUn').textContent = unCnt;
+  document.getElementById('cntIg').textContent = igCnt;
+  document.getElementById('cntRe').textContent = reCnt;
+
+  var sUn = document.getElementById('stabUnreplied');
+  var sIg = document.getElementById('stabIgnored');
+  var sRe = document.getElementById('stabReplied');
+  sUn.className = 'stab' + (CURRENT_STATUS === 'unreplied' ? ' active-unreplied' : '');
+  sIg.className = 'stab' + (CURRENT_STATUS === 'ignored' ? ' active-ignored' : '');
+  sRe.className = 'stab' + (CURRENT_STATUS === 'replied' ? ' active-replied' : '');
+
+  document.getElementById('doneResetNote').classList.toggle('hidden', CURRENT_STATUS === 'unreplied');
+
+  var titleEl = document.getElementById('channelTitle');
+  var compBtn = document.getElementById('composeNewBtn');
+  var searchWrap = document.getElementById('roomSearchWrap');
+
+  if (ch === 'chat') {
+    titleEl.textContent = SELECTED_ROOM ? ('💬 ' + getRoomDisplayName('chat', SELECTED_ROOM)) : '💬 Googleチャット（スペース・DM一覧）';
+    compBtn.textContent = '✉️ 新規チャット';
+    compBtn.className = 'btn btn-send';
+    compBtn.classList.remove('hidden');
+    searchWrap.classList.toggle('hidden', !!SELECTED_ROOM);
+  } else if (ch === 'line') {
+    titleEl.textContent = SELECTED_ROOM ? ('🟢 ' + getRoomDisplayName('line', SELECTED_ROOM)) : '🟢 公式LINE（友だち・トーク一覧）';
+    compBtn.textContent = '📲 友だち追加QR';
+    compBtn.className = 'btn btn-line';
+    compBtn.classList.remove('hidden');
+    searchWrap.classList.toggle('hidden', !!SELECTED_ROOM);
+  } else {
+    titleEl.textContent = '📧 Gmail 受信一覧';
+    compBtn.textContent = '✉️ 新規メール';
+    compBtn.className = 'btn btn-send';
+    compBtn.classList.remove('hidden');
+    searchWrap.classList.add('hidden');
+  }
+
+  document.getElementById('msgList').innerHTML = buildChannelHtmlForContainer(ch, false);
+}
+
+function buildChannelHtmlForContainer(ch, isDock) {
+  var st = isDock ? DOCK_STATUS_TAB : CURRENT_STATUS;
+  var selRoom = isDock ? DOCK_SELECTED_ROOM : SELECTED_ROOM;
+  var q = isDock ? DOCK_SPACE_SEARCH : SPACE_SEARCH_QUERY;
+
+  var html = '';
+  if (isDock) {
+    html += '<div style="display:flex;gap:4px;margin-bottom:8px;">' +
+      '<button class="stab ' + (st === 'unreplied' ? 'active-unreplied' : '') + '" style="flex:1;padding:5px 2px;font-size:11px;" onclick="DOCK_STATUS_TAB=\'unreplied\';DOCK_SELECTED_ROOM=null;renderSideDock();">🔴未返信</button>' +
+      '<button class="stab ' + (st === 'ignored' ? 'active-ignored' : '') + '" style="flex:1;padding:5px 2px;font-size:11px;" onclick="DOCK_STATUS_TAB=\'ignored\';DOCK_SELECTED_ROOM=null;renderSideDock();">🚫不要</button>' +
+      '<button class="stab ' + (st === 'replied' ? 'active-replied' : '') + '" style="flex:1;padding:5px 2px;font-size:11px;" onclick="DOCK_STATUS_TAB=\'replied\';DOCK_SELECTED_ROOM=null;renderSideDock();">✅済</button>' +
+      '</div>';
+  }
+
+  if (ch === 'chat') {
+    if (selRoom) {
+      return html + buildGChatRoomView(selRoom, isDock);
+    }
+    return html + buildRoomListHtml('chat', st, q, isDock);
+  }
+  if (ch === 'line') {
+    if (selRoom) {
+      return html + buildLineRoomView(selRoom, isDock);
+    }
+    return html + buildRoomListHtml('line', st, q, isDock);
+  }
+  return html + buildMailListHtml(st);
+}
+
+function getRoomDisplayName(ch, roomId) {
+  if (ch === 'chat') {
+    var sp = (APP_DATA.spaces || []).find(function(s) { return s.name === roomId; });
+    if (sp && sp.displayName) return sp.displayName;
+    var m = (APP_DATA.chats || []).find(function(c) { return c.roomId === roomId && c.roomName; });
+    return m ? m.roomName : roomId;
+  }
+  if (ch === 'line') {
+    var lm = (APP_DATA.lines || []).find(function(l) { return l.userId === roomId && l.sender && !l.isMine; });
+    return lm ? lm.sender : roomId;
+  }
+  return roomId;
+}
+
+function buildRoomListHtml(ch, st, query, isDock) {
+  var msgs = (ch === 'chat') ? (APP_DATA.chats || []) : (APP_DATA.lines || []);
+  var roomMap = {};
+
+  if (ch === 'chat') {
+    (APP_DATA.spaces || []).forEach(function(sp) {
+      if (sp.mode && sp.mode !== 'off') {
+        roomMap[sp.name] = {
+          roomId: sp.name,
+          name: sp.displayName || sp.name,
+          isDm: sp.spaceType === 'DIRECT_MESSAGE',
+          unreadCount: 0,
+          matchCount: 0,
+          latestTime: '',
+          preview: ''
+        };
+      }
+    });
+  }
+
+  msgs.forEach(function(m) {
+    var rid = (ch === 'chat') ? m.roomId : m.userId;
+    if (!rid) return;
+    if (!roomMap[rid]) {
+      roomMap[rid] = {
+        roomId: rid,
+        name: (ch === 'chat') ? (m.roomName || rid) : (m.sender || rid),
+        isDm: !!m.isDm,
+        unreadCount: 0,
+        matchCount: 0,
+        latestTime: '',
+        preview: ''
+      };
+    }
+    var r = roomMap[rid];
+    if (ch === 'line' && !m.isMine && m.sender) r.name = m.sender;
+    if (m.status === 'unreplied' && !m.isMine) r.unreadCount++;
+    if (m.status === st && !m.isMine) r.matchCount++;
+    if (!r.latestTime || String(m.timestamp) > String(r.latestTime)) {
+      r.latestTime = m.timestamp;
+      r.preview = m.text || '';
+    }
+  });
+
+  var rooms = Object.keys(roomMap).map(function(k) { return roomMap[k]; });
+  if (st !== 'unreplied') {
+    rooms = rooms.filter(function(r) { return r.matchCount > 0; });
+  } else {
+    rooms = rooms.filter(function(r) { return r.unreadCount > 0 || (query && r.name.toLowerCase().indexOf(query.toLowerCase()) >= 0); });
+  }
+  if (query) {
+    var ql = query.toLowerCase();
+    rooms = rooms.filter(function(r) { return r.name.toLowerCase().indexOf(ql) >= 0 || r.preview.toLowerCase().indexOf(ql) >= 0; });
+  }
+
+  rooms.sort(function(a, b) {
+    if ((b.unreadCount > 0) !== (a.unreadCount > 0)) return b.unreadCount - a.unreadCount;
+    return String(b.latestTime).localeCompare(String(a.latestTime));
+  });
+
+  if (rooms.length === 0) {
+    return '<div class="empty">該当する' + (st === 'unreplied' ? '未返信メッセージ' : '履歴') + 'はありません</div>';
+  }
+
+  var rowsHtml = rooms.map(function(r) {
+    var avClass = (ch === 'line') ? 'av-line' : (r.isDm ? 'av-chat-dm' : 'av-chat-sp');
+    var initial = escapeHtml((r.name || '?').slice(0, 1));
+    var unreadClass = r.unreadCount > 0 ? (' has-unread' + (ch === 'line' ? ' is-line-room' : '')) : '';
+    var badge = r.matchCount > 0 ? ('<span class="cnt-pill">' + r.matchCount + '</span>') : '';
+    var clickFn = isDock
+      ? ('DOCK_SELECTED_ROOM=\'' + escapeHtml(r.roomId) + '\';renderSideDock();')
+      : ('openRoomDetail(\'' + escapeHtml(r.roomId) + '\')');
+    return '<div class="room-row' + unreadClass + '" onclick="' + clickFn + '">' +
+      '<div class="room-avatar ' + avClass + '">' + initial + '</div>' +
+      '<div class="room-main">' +
+        '<div class="room-top-line"><span class="room-name">' + escapeHtml(r.name) + '</span><span class="room-time">' + formatSmartRoomTimeJP(r.latestTime) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+          '<span class="room-preview">' + escapeHtml(r.preview || '（メッセージなし）') + '</span>' + badge +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  return '<div class="room-list">' + rowsHtml + '</div>';
+}
+
+function openRoomDetail(roomId) {
+  SELECTED_ROOM = roomId;
+  var list = (CURRENT_MENU === 'chat') ? (APP_DATA.chats || []) : (APP_DATA.lines || []);
+  var firstUn = list.find(function(m) {
+    var rid = (CURRENT_MENU === 'chat') ? m.roomId : m.userId;
+    return rid === roomId && m.status === 'unreplied' && !m.isMine;
+  });
+  ACTIVE_TARGET_MSG_ID = firstUn ? firstUn.id : null;
+  renderChannelView();
+  if (CURRENT_MENU === 'chat' && !LOADED_FULL_ROOMS[roomId] && !IS_DEMO) {
+    LOADED_FULL_ROOMS[roomId] = true;
+    google.script.run
+      .withSuccessHandler(function(fullMsgs) {
+        if (Array.isArray(fullMsgs) && fullMsgs.length > 0) {
+          var others = (APP_DATA.chats || []).filter(function(c) { return c.roomId !== roomId; });
+          APP_DATA.chats = others.concat(fullMsgs);
+          if (SELECTED_ROOM === roomId) renderChannelView();
+        }
+      })
+      .fetchFullSpaceHistoryForRoom(roomId);
+  }
+}
+
+function buildGChatRoomView(roomId, isDock) {
+  var msgs = (APP_DATA.chats || []).filter(function(m) { return m.roomId === roomId; });
+  msgs.sort(function(a, b) { return String(a.timestamp).localeCompare(String(b.timestamp)); });
+
+  var backFn = isDock ? 'DOCK_SELECTED_ROOM=null;renderSideDock();' : 'SELECTED_ROOM=null;ACTIVE_TARGET_MSG_ID=null;renderChannelView();';
+  var html = '<div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">' +
+    '<button class="btn btn-sub" onclick="' + backFn + '">◀ 一覧へ戻る</button>' +
+    '<span style="font-size:12px;font-weight:800;color:#1e293b;">' + escapeHtml(getRoomDisplayName('chat', roomId)) + '</span>' +
+  '</div>';
+
+  var unrepliedInRoom = msgs.filter(function(m) { return m.status === 'unreplied' && !m.isMine; });
+  if (unrepliedInRoom.length > 0) {
+    html += '<div class="unreplied-pin-box"><div class="unreplied-pin-head"><span>🔴 未返信の要対応メッセージ (' + unrepliedInRoom.length + '件)</span></div><div class="unreplied-pin-list">';
+    unrepliedInRoom.forEach(function(u) {
+      var isSel = (ACTIVE_TARGET_MSG_ID === u.id);
+      html += '<div class="unreplied-pin-tag' + (isSel ? ' is-selected' : '') + '" onclick="ACTIVE_TARGET_MSG_ID=\'' + escapeHtml(u.id) + '\';renderChannelView();">' +
+        '<span class="unreplied-pin-txt"><strong>' + escapeHtml(u.sender) + ':</strong> ' + escapeHtml(u.text) + '</span>' +
+        '<button class="btn-inline-ignore" onclick="event.stopPropagation();markMessageIgnored(\'chat\',\'' + escapeHtml(u.id) + '\')">返信不要</button>' +
+      '</div>';
+    });
+    html += '</div></div>';
+  }
+
+  html += '<div class="gchat-stream">';
+  var lastDateLabel = '';
+  msgs.forEach(function(m) {
+    var dLabel = formatChatDividerDateJP(m.timestamp);
+    if (dLabel && dLabel !== lastDateLabel) {
+      lastDateLabel = dLabel;
+      html += '<div class="gchat-date-divider"><span>' + escapeHtml(dLabel) + '</span></div>';
+    }
+    var isMe = !!m.isMine;
+    var isTarget = (ACTIVE_TARGET_MSG_ID === m.id);
+    var reactionsHtml = '';
+    if (Array.isArray(m.reactions) && m.reactions.length > 0) {
+      reactionsHtml = '<div class="gchat-reactions-row">' + m.reactions.map(function(rc) {
+        return '<span class="gchat-reaction-chip">' + escapeHtml(rc.emoji) + ' ' + (rc.count || 1) + '</span>';
+      }).join('') + '</div>';
+    }
+    var inlineAct = '';
+    if (!isMe && m.status === 'unreplied') {
+      inlineAct = '<div class="inline-msg-actions">' +
+        '<button class="btn-inline-select" onclick="ACTIVE_TARGET_MSG_ID=\'' + escapeHtml(m.id) + '\';renderChannelView();">↩ この発言に返信</button>' +
+        '<button class="btn-inline-ignore" onclick="markMessageIgnored(\'chat\',\'' + escapeHtml(m.id) + '\')">🚫 返信不要</button>' +
+      '</div>';
+    }
+    html += '<div class="gchat-msg-item' + (isMe ? ' is-me-row' : '') + '">' +
+      (!isMe ? '<div class="gchat-avatar">' + escapeHtml((m.sender || '?').slice(0, 1)) + '</div>' : '') +
+      '<div class="gchat-msg-col">' +
+        '<div class="gchat-msg-header"><span class="gchat-sender-name">' + escapeHtml(isMe ? getMyDisplayName() : m.sender) + '</span><span class="gchat-time-text">' + formatTimeOnlyJP(m.timestamp) + '</span></div>' +
+        '<div class="gchat-card' + (isMe ? ' is-me' : '') + (isTarget ? ' is-target' : '') + '">' +
+          (isTarget ? '<div class="gchat-target-pill">返信対象選択中</div><br>' : '') +
+          linkifyHtml(m.text) +
+        '</div>' +
+        reactionsHtml + inlineAct +
+      '</div>' +
+    '</div>';
+  });
+  html += '</div>';
+
+  var targetMsg = msgs.find(function(m) { return m.id === ACTIVE_TARGET_MSG_ID; }) || unrepliedInRoom[0] || msgs[msgs.length - 1];
+  var targetId = targetMsg ? targetMsg.id : '';
+  var threadName = targetMsg ? (targetMsg.threadName || '') : '';
+
+  html += '<div class="gchat-bottom-composer">' +
+    '<div class="stamp-bar"><span class="stamp-label">スタンプ:</span>' +
+      QUICK_EMOJIS.map(function(em) {
+        return '<button type="button" class="emoji-btn" onclick="sendQuickReaction(\'' + escapeHtml(roomId) + '\',\'' + escapeHtml(targetId) + '\',\'' + em + '\')">' + em + '</button>';
+      }).join('') +
+      '<button type="button" class="more-emoji-btn" onclick="openEmojiModal(\'' + escapeHtml(roomId) + '\',\'' + escapeHtml(targetId) + '\')">＋他</button>' +
+    '</div>' +
+    '<div class="mention-bar"><span style="font-weight:800;color:#0369a1;">📣 メンション:</span>' +
+      '<button type="button" class="mention-add-btn" onclick="openMentionPickerModal(\'' + escapeHtml(roomId) + '\')">＋参加者から選択</button>' +
+      '<button type="button" class="mention-add-btn" onclick="appendMentionToReply(\'@all \')">@all</button>' +
+    '</div>' +
+    '<div class="reply-box">' +
+      '<textarea id="gchatRoomReplyInput" class="reply-input" placeholder="返信メッセージを入力（Shift+Enterで改行）..."></textarea>' +
+      '<div class="reply-actions">' +
+        '<label class="file-label">📎 ファイル添付<input type="file" id="gchatReplyFile" style="display:none;" onchange="showToast(\'📎 選択済み: \' + (this.files[0] ? this.files[0].name : \'\'))"></label>' +
+        '<button type="button" class="btn btn-send" onclick="submitGChatReply(\'' + escapeHtml(roomId) + '\',\'' + escapeHtml(threadName) + '\',\'' + escapeHtml(targetId) + '\')">🚀 送信する</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+
+  return html;
+}
+
+function buildLineRoomView(userId, isDock) {
+  var msgs = (APP_DATA.lines || []).filter(function(m) { return m.userId === userId; });
+  msgs.sort(function(a, b) { return String(a.timestamp).localeCompare(String(b.timestamp)); });
+
+  var backFn = isDock ? 'DOCK_SELECTED_ROOM=null;renderSideDock();' : 'SELECTED_ROOM=null;ACTIVE_TARGET_MSG_ID=null;renderChannelView();';
+  var html = '<div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">' +
+    '<button class="btn btn-sub" onclick="' + backFn + '">◀ 友だち一覧へ戻る</button>' +
+    '<span style="font-size:12px;font-weight:800;color:#15803d;">🟢 ' + escapeHtml(getRoomDisplayName('line', userId)) + '</span>' +
+  '</div>';
+
+  html += '<div class="line-chat-wrap">';
+  msgs.forEach(function(m) {
+    var isMe = !!m.isMine;
+    html += '<div class="line-bubble-row ' + (isMe ? 'me' : 'them') + '">' +
+      (!isMe ? '<div class="line-bubble-sender">' + escapeHtml(m.sender) + '</div>' : '') +
+      '<div class="line-bubble">' + linkifyHtml(m.text) + '</div>' +
+      '<div class="line-bubble-time">' + formatTimeOnlyJP(m.timestamp) +
+        (!isMe && m.status === 'unreplied' ? ' <button class="btn-inline-ignore" style="margin-left:4px;" onclick="markMessageIgnored(\'line\',\'' + escapeHtml(m.id) + '\')">返信不要</button>' : '') +
+      '</div>' +
+    '</div>';
+  });
+  html += '</div>';
+
+  html += '<div class="gchat-bottom-composer">' +
+    '<div class="reply-box">' +
+      '<textarea id="lineRoomReplyInput" class="reply-input" placeholder="公式LINEへ返信するメッセージを入力..."></textarea>' +
+      '<div class="reply-actions">' +
+        '<span style="font-size:11px;color:#64748b;">※送信すると自動で「返信済み」になります</span>' +
+        '<button type="button" class="btn btn-line" onclick="submitLineReply(\'' + escapeHtml(userId) + '\')">🟢 LINE送信</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+
+  return html;
+}
+
+function buildMailListHtml(st) {
+  var list = (APP_DATA.mails || []).filter(function(m) { return m.status === st; });
+  if (list.length === 0) return '<div class="empty">該当するメールはありません</div>';
+  return list.map(function(m) {
+    var chipClass = st === 'unreplied' ? 'chip-un' : st === 'ignored' ? 'chip-ig' : 'chip-re';
+    var chipTxt = st === 'unreplied' ? '未返信' : st === 'ignored' ? '返信不要' : '返信済み';
+    return '<div class="msg-card is-mail' + (st !== 'unreplied' ? ' is-done' : '') + '">' +
+      '<div class="msg-top"><span class="status-chip ' + chipClass + '">' + chipTxt + '</span><span>' + formatSmartRoomTimeJP(m.timestamp) + '</span></div>' +
+      '<div class="msg-sender">' + escapeHtml(m.sender) + '</div>' +
+      '<div class="msg-subj">' + escapeHtml(m.subject) + '</div>' +
+      '<div class="msg-body">' + linkifyHtml(m.fullBody || m.snippet) + '</div>' +
+      '<div class="reply-box">' +
+        '<textarea id="mailReply_' + escapeHtml(m.id) + '" class="reply-input" placeholder="メール返信文を入力..."></textarea>' +
+        '<div class="reply-actions">' +
+          (st === 'unreplied'
+            ? '<button type="button" class="btn btn-ignore" onclick="markMessageIgnored(\'mail\',\'' + escapeHtml(m.id) + '\')">🚫 返信不要</button>'
+            : '<button type="button" class="btn btn-undo" onclick="markMessageUnreplied(\'mail\',\'' + escapeHtml(m.id) + '\')">↩ 未返信に戻す</button>') +
+          '<button type="button" class="btn btn-send" onclick="submitMailReply(\'' + escapeHtml(m.id) + '\')">📧 返信送信</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function submitGChatReply(roomId, threadName, targetMsgId) {
+  var inp = document.getElementById('gchatRoomReplyInput');
+  var text = inp ? inp.value.trim() : '';
+  if (!text) { showToast('⚠️ 返信内容を入力してください'); return; }
+  inp.value = '';
+  showToast('🚀 チャット送信中...');
+  google.script.run
+    .withSuccessHandler(function() {
+      showToast('✅ チャットを送信しました');
+      syncLatest(true, false);
+    })
+    .withFailureHandler(function(err) {
+      showToast('⚠️ 送信エラー: ' + err.message);
+    })
+    .sendChatReplyFromApp(roomId, threadName, text, [], null);
+}
+
+function submitLineReply(userId) {
+  var inp = document.getElementById('lineRoomReplyInput');
+  var text = inp ? inp.value.trim() : '';
+  if (!text) { showToast('⚠️ メッセージを入力してください'); return; }
+  inp.value = '';
+  showToast('🟢 LINE送信中...');
+  google.script.run
+    .withSuccessHandler(function() {
+      showToast('✅ 公式LINEを送信しました');
+      syncLatest(true, false);
+    })
+    .withFailureHandler(function(err) {
+      showToast('⚠️ LINE送信エラー: ' + err.message);
+    })
+    .sendLineReplyFromApp(userId, text);
+}
+
+function submitMailReply(mailId) {
+  var inp = document.getElementById('mailReply_' + mailId);
+  var text = inp ? inp.value.trim() : '';
+  if (!text) { showToast('⚠️ 返信文を入力してください'); return; }
+  inp.value = '';
+  showToast('📧 メール送信中...');
+  google.script.run
+    .withSuccessHandler(function() {
+      showToast('✅ メールを返信しました');
+      syncLatest(true, false);
+    })
+    .withFailureHandler(function(err) {
+      showToast('⚠️ メール送信エラー: ' + err.message);
+    })
+    .sendMailReplyFromApp(mailId, text, null);
+}
+
+function markMessageIgnored(ch, id) {
+  if (ch === 'chat') {
+    (APP_DATA.chats || []).forEach(function(m) { if (m.id === id) m.status = 'ignored'; });
+    renderAll();
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).setChatIgnoreStatus(id, true);
+  } else if (ch === 'line') {
+    (APP_DATA.lines || []).forEach(function(m) { if (m.id === id) m.status = 'ignored'; });
+    renderAll();
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).setLineIgnoreStatus(id, true);
+  } else if (ch === 'mail') {
+    (APP_DATA.mails || []).forEach(function(m) { if (m.id === id) m.status = 'ignored'; });
+    renderAll();
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).setMailIgnoreFromApp(id, true);
+  }
+  showToast('🚫 返信不要にしました');
+}
+
+function markMessageUnreplied(ch, id) {
+  if (ch === 'mail') {
+    (APP_DATA.mails || []).forEach(function(m) { if (m.id === id) m.status = 'unreplied'; });
+    renderAll();
+    google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).setMailIgnoreFromApp(id, false);
+  }
+  showToast('↩ 未返信に戻しました');
+}
+
+function sendQuickReaction(roomId, msgId, emoji) {
+  if (!msgId) { showToast('⚠️ リアクション対象のメッセージがありません'); return; }
+  showToast(emoji + ' リアクション送信中...');
+  google.script.run
+    .withSuccessHandler(function() {
+      showToast(emoji + ' スタンプを送りました');
+      syncLatest(true, false);
+    })
+    .sendChatReactionOnly(roomId, msgId, emoji);
+}
+
+function openEmojiModal(roomId, msgId) {
+  CURRENT_EMOJI_TARGET = { roomId: roomId, msgId: msgId };
+  var tabsHtml = '<button class="ecat-tab active" onclick="renderEmojiGrid(\'all\',this)">すべて</button>' +
+    EMOJI_CATEGORIES.map(function(c) {
+      return '<button class="ecat-tab" onclick="renderEmojiGrid(\'' + c.id + '\',this)">' + c.label + '</button>';
+    }).join('');
+  document.getElementById('emojiCatTabs').innerHTML = tabsHtml;
+  renderEmojiGrid('all');
+  document.getElementById('emojiModal').style.display = 'flex';
+}
+
+function renderEmojiGrid(catId, btnEl) {
+  if (btnEl) {
+    document.querySelectorAll('.ecat-tab').forEach(function(b) { b.classList.remove('active'); });
+    btnEl.classList.add('active');
+  }
+  var cats = (catId === 'all') ? EMOJI_CATEGORIES : EMOJI_CATEGORIES.filter(function(c) { return c.id === catId; });
+  document.getElementById('emojiModalBody').innerHTML = cats.map(function(c) {
+    return '<div class="emoji-cat-title">' + c.label + '</div><div class="emoji-grid">' +
+      c.list.map(function(em) {
+        return '<button class="emoji-grid-btn" onclick="pickEmojiFromModal(\'' + em + '\')">' + em + '</button>';
+      }).join('') + '</div>';
+  }).join('');
+}
+
+function pickEmojiFromModal(emoji) {
+  closeModal('emojiModal');
+  if (CURRENT_EMOJI_TARGET) {
+    sendQuickReaction(CURRENT_EMOJI_TARGET.roomId, CURRENT_EMOJI_TARGET.msgId, emoji);
+  }
+}
+
+function appendMentionToReply(txt) {
+  var inp = document.getElementById('gchatRoomReplyInput');
+  if (!inp) return;
+  inp.value = (inp.value ? inp.value + ' ' : '') + txt;
+  inp.focus();
+}
+
+function openMentionPickerModal(roomId) {
+  document.getElementById('mentionMemberList').innerHTML = '<div class="empty">読み込み中...</div>';
+  document.getElementById('mentionModal').style.display = 'flex';
+  google.script.run
+    .withSuccessHandler(function(members) {
+      CURRENT_MENTION_MEMBERS = members || [];
+      filterMentionMemberList('');
+    })
+    .getSpaceMembersForMention(roomId);
+}
+
+function filterMentionMemberList(q) {
+  var ql = String(q || '').toLowerCase();
+  var list = CURRENT_MENTION_MEMBERS.filter(function(m) {
+    return !ql || String(m.displayName || '').toLowerCase().indexOf(ql) >= 0 || String(m.email || '').toLowerCase().indexOf(ql) >= 0;
+  });
+  if (list.length === 0) {
+    document.getElementById('mentionMemberList').innerHTML = '<div class="empty">該当するメンバーがいません</div>';
+    return;
+  }
+  document.getElementById('mentionMemberList').innerHTML = list.map(function(m) {
+    var label = m.displayName || m.email || 'メンバー';
+    return '<div class="mention-chip-row" style="cursor:pointer;" onclick="appendMentionToReply(\'@' + escapeHtml(label) + ' \');closeModal(\'mentionModal\');">' +
+      '<span>' + escapeHtml(label) + '</span><span style="font-size:11px;color:#0284c7;">＋挿入</span>' +
+    '</div>';
+  }).join('');
+}
+
+function openTabComposeModal() {
+  var body = document.getElementById('composeBody');
+  if (CURRENT_MENU === 'line') {
+    document.getElementById('composeModalTitle').textContent = '📲 公式LINE 友だち追加URL';
+    var url = (APP_DATA.config && APP_DATA.config.lineAddUrl) ? APP_DATA.config.lineAddUrl : '（設定タブで友だち追加URLを登録してください）';
+    body.innerHTML = '<div style="font-size:12.5px;margin-bottom:8px;">以下のURLをお客様に共有すると公式LINEを追加できます：</div>' +
+      '<input class="inp" readonly value="' + escapeHtml(url) + '" onclick="this.select()">';
+  } else if (CURRENT_MENU === 'mail') {
+    document.getElementById('composeModalTitle').textContent = '✉️ 新規メール作成';
+    body.innerHTML = '<input id="newMailTo" class="inp" placeholder="宛先メールアドレス">' +
+      '<input id="newMailSubj" class="inp" placeholder="件名">' +
+      '<textarea id="newMailBody" class="reply-input" style="margin-bottom:8px;" placeholder="本文..."></textarea>' +
+      '<button class="btn btn-send" style="width:100%;justify-content:center;" onclick="sendNewMailModal()">📧 送信する</button>';
+  } else {
+    document.getElementById('composeModalTitle').textContent = '✉️ 新規チャット送信';
+    var opts = (APP_DATA.spaces || []).map(function(s) {
+      return '<option value="' + escapeHtml(s.name) + '">' + escapeHtml(s.displayName || s.name) + '</option>';
+    }).join('');
+    body.innerHTML = '<select id="newChatSpaceSel" class="inp">' + opts + '</select>' +
+      '<textarea id="newChatTextInp" class="reply-input" style="margin-bottom:8px;" placeholder="メッセージを入力..."></textarea>' +
+      '<button class="btn btn-send" style="width:100%;justify-content:center;" onclick="sendNewChatModal()">🚀 送信する</button>';
+  }
+  document.getElementById('composeModal').style.display = 'flex';
+}
+
+function sendNewChatModal() {
+  var sp = document.getElementById('newChatSpaceSel').value;
+  var txt = document.getElementById('newChatTextInp').value.trim();
+  if (!sp || !txt) return;
+  closeModal('composeModal');
+  showToast('🚀 新規チャット送信中...');
+  google.script.run.withSuccessHandler(function() { showToast('✅ 送信しました'); syncLatest(true, false); }).sendNewMessageFromApp(sp, txt, [], null);
+}
+
+function sendNewMailModal() {
+  var to = document.getElementById('newMailTo').value.trim();
+  var subj = document.getElementById('newMailSubj').value.trim();
+  var txt = document.getElementById('newMailBody').value.trim();
+  if (!to || !txt) return;
+  closeModal('composeModal');
+  showToast('📧 新規メール送信中...');
+  google.script.run.withSuccessHandler(function() { showToast('✅ メールを送信しました'); syncLatest(true, false); }).sendNewMailFromApp(to, subj, txt, null);
+}
+
+  // =========================================================================
+// 4象限タスク描画＆操作（完了・象限移動・実行日変更）
+// =========================================================================
+function toggleFold(id) {
+  var el = document.getElementById(id);
+  if (el) el.classList.toggle('hidden');
+}
+
+function renderTaskView() {
+  var tasks = APP_DATA.tasks || [];
+  var openTasks = tasks.filter(function(t) { return t.status !== 'completed'; });
+  var doneTasks = tasks.filter(function(t) { return t.status === 'completed'; });
+  var urgentTasks = openTasks.filter(function(t) { return t.quadrant === 'do_now' || t.quadrant === 'quick'; });
+
+  document.getElementById('cntTaskAll').textContent = openTasks.filter(function(t) { return t.quadrant !== 'drop'; }).length;
+  document.getElementById('cntTaskUrgent').textContent = urgentTasks.length;
+  document.getElementById('cntTaskDone').textContent = doneTasks.length;
+
+  document.getElementById('ttabAll').className = 'stab' + (CURRENT_TASK_STATUS === 'all' ? ' active-all' : '');
+  document.getElementById('ttabUrgent').className = 'stab' + (CURRENT_TASK_STATUS === 'urgent' ? ' active-unreplied' : '');
+  document.getElementById('ttabDone').className = 'stab' + (CURRENT_TASK_STATUS === 'done' ? ' active-replied' : '');
+
+  document.getElementById('taskAllPane').classList.toggle('hidden', CURRENT_TASK_STATUS !== 'all');
+  document.getElementById('taskUrgentPane').classList.toggle('hidden', CURRENT_TASK_STATUS !== 'urgent');
+  document.getElementById('taskDonePane').classList.toggle('hidden', CURRENT_TASK_STATUS !== 'done');
+  document.getElementById('taskDoneNote').classList.toggle('hidden', CURRENT_TASK_STATUS !== 'done');
+
+  var unList = openTasks.filter(function(t) { return !t.quadrant || t.quadrant === 'unassigned'; });
+  var nowList = openTasks.filter(function(t) { return t.quadrant === 'do_now'; });
+  var planList = openTasks.filter(function(t) { return t.quadrant === 'plan'; });
+  var quickList = openTasks.filter(function(t) { return t.quadrant === 'quick'; });
+  var dropList = openTasks.filter(function(t) { return t.quadrant === 'drop'; });
+
+  document.getElementById('cntUnTask').textContent = unList.length;
+  document.getElementById('cntNow').textContent = nowList.length;
+  document.getElementById('cntPlanToday').textContent = planList.length;
+  document.getElementById('cntQuick').textContent = quickList.length;
+  document.getElementById('cntDrop').textContent = dropList.length;
+  document.getElementById('cntUrgentNow').textContent = nowList.length;
+  document.getElementById('cntUrgentQuick').textContent = quickList.length;
+
+  document.getElementById('qUnassignedList').innerHTML = renderTaskCards(unList, 'un');
+  document.getElementById('qNowList').innerHTML = renderTaskCards(nowList, 'now');
+  document.getElementById('qPlanTodayList').innerHTML = renderTaskCards(planList, 'plan');
+  document.getElementById('qQuickList').innerHTML = renderTaskCards(quickList, 'quick');
+  document.getElementById('dropBox').innerHTML = renderTaskCards(dropList, 'un');
+  document.getElementById('qUrgentNowList').innerHTML = renderTaskCards(nowList, 'now');
+  document.getElementById('qUrgentQuickList').innerHTML = renderTaskCards(quickList, 'quick');
+  document.getElementById('completedTodayList').innerHTML = renderTaskCards(doneTasks, 'un', true);
+}
+
+function buildTaskListHtmlForContainer(isDock) {
+  var openTasks = (APP_DATA.tasks || []).filter(function(t) { return t.status !== 'completed' && t.quadrant !== 'drop'; });
+  if (openTasks.length === 0) return '<div class="empty">未完了タスクはありません</div>';
+  return renderTaskCards(openTasks, 'un', false);
+}
+
+function renderTaskCards(list, cardType, isDonePane) {
+  if (!list || list.length === 0) return '<div class="empty" style="padding:10px;">タスクなし</div>';
+  return list.map(function(t) {
+    TASKS_BY_ID[t.id] = t;
+    var qClass = 'q-card-' + cardType;
+    var dueBadge = t.due
+      ? ('<span class="tbadge ' + (t.isOverdue ? 'tb-overdue' : 'tb-due') + '">📅 ' + escapeHtml(t.due) + '</span>')
+      : '<span class="tbadge tb-nodue">期限なし</span>';
+    var timeBadge = t.startTime ? ('<span class="tbadge tb-time">🕒 ' + escapeHtml(t.startTime) + (t.endTime ? '〜' + escapeHtml(t.endTime) : '') + '</span>') : '';
+    var assignerBadge = t.assigner ? ('<span class="tbadge tb-assigner">👤 ' + escapeHtml(t.assigner) + '</span>') : '';
+
+    var qBtns = '';
+    if (!isDonePane) {
+      qBtns = '<div class="q-btns">' +
+        '<button class="qbtn' + (t.quadrant === 'do_now' ? ' active' : '') + '" onclick="changeTaskQuad(\'' + escapeHtml(t.listId || '') + '\',\'' + escapeHtml(t.id) + '\',\'do_now\')">🔥すぐ</button>' +
+        '<button class="qbtn' + (t.quadrant === 'plan' ? ' active' : '') + '" onclick="changeTaskQuad(\'' + escapeHtml(t.listId || '') + '\',\'' + escapeHtml(t.id) + '\',\'plan\')">🌱計画</button>' +
+        '<button class="qbtn' + (t.quadrant === 'quick' ? ' active' : '') + '" onclick="changeTaskQuad(\'' + escapeHtml(t.listId || '') + '\',\'' + escapeHtml(t.id) + '\',\'quick\')">⚡サクッと</button>' +
+        '<button class="qbtn' + (t.quadrant === 'drop' ? ' active' : '') + '" onclick="changeTaskQuad(\'' + escapeHtml(t.listId || '') + '\',\'' + escapeHtml(t.id) + '\',\'drop\')">🗑️</button>' +
+        '<button class="qbtn qbtn-date" onclick="openTaskDatePicker(\'' + escapeHtml(t.listId || '') + '\',\'' + escapeHtml(t.id) + '\',\'' + escapeHtml(t.due || '') + '\')">📅日程</button>' +
+      '</div>';
+    }
+
+    return '<div class="task-row ' + qClass + '">' +
+      '<div class="task-top-meta">' + assignerBadge + dueBadge + timeBadge + '</div>' +
+      '<div class="task-main">' +
+        '<input type="checkbox" class="task-chk" ' + (t.status === 'completed' ? 'checked' : '') + ' onchange="toggleTaskDone(\'' + escapeHtml(t.listId || '') + '\',\'' + escapeHtml(t.id) + '\',this.checked)">' +
+        '<div class="task-title" style="' + (t.status === 'completed' ? 'text-decoration:line-through;color:#94a3b8;' : '') + '">' + linkifyHtml(t.title) + '</div>' +
+      '</div>' +
+      (t.notes ? '<div style="font-size:11.5px;color:#475569;margin-top:4px;padding-left:26px;white-space:pre-wrap;">' + linkifyHtml(t.notes) + '</div>' : '') +
+      qBtns +
+    '</div>';
+  }).join('');
+}
+
+function toggleTaskDone(listId, taskId, isDone) {
+  (APP_DATA.tasks || []).forEach(function(t) {
+    if (t.id === taskId) t.status = isDone ? 'completed' : 'needsAction';
+  });
+  renderAll();
+  showToast(isDone ? '✅ タスクを完了にしました' : '↩ タスクを未完了に戻しました');
+  google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).setTaskCompletedFromApp(listId, taskId, isDone);
+}
+
+function changeTaskQuad(listId, taskId, quad) {
+  (APP_DATA.tasks || []).forEach(function(t) {
+    if (t.id === taskId) t.quadrant = quad;
+  });
+  renderAll();
+  google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).updateTaskQuadrant(listId, taskId, quad);
+}
+
+function openTaskDatePicker(listId, taskId, curDue) {
+  var body = document.getElementById('taskDateModalBody');
+  body.innerHTML = '<input type="date" id="pickTaskDueInp" class="inp" value="' + escapeHtml(curDue || getTodayStrClient()) + '">' +
+    '<div style="display:flex;gap:6px;justify-content:flex-end;">' +
+      '<button class="btn btn-sub" onclick="submitTaskDueChange(\'' + escapeHtml(listId) + '\',\'' + escapeHtml(taskId) + '\',\'\')">期限なし</button>' +
+      '<button class="btn btn-send" onclick="submitTaskDueChange(\'' + escapeHtml(listId) + '\',\'' + escapeHtml(taskId) + '\',document.getElementById(\'pickTaskDueInp\').value)">保存する</button>' +
+    '</div>';
+  document.getElementById('taskDateModal').style.display = 'flex';
+}
+
+function submitTaskDueChange(listId, taskId, newDate) {
+  closeModal('taskDateModal');
+  (APP_DATA.tasks || []).forEach(function(t) {
+    if (t.id === taskId) t.due = newDate;
+  });
+  renderAll();
+  showToast('📅 実行日を更新しました');
+  google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).changeTaskDueDate(listId, taskId, newDate);
+}
+
+// =========================================================================
+// カレンダー（予定表）タイムライン描画＆予定・タスク追加／編集
+// =========================================================================
+function setCalNumDays(n) {
+  CAL_NUM_DAYS = n;
+  [1, 3, 5, 7].forEach(function(d) {
+    var b = document.getElementById('cdays_' + d);
+    if (b) b.classList.toggle('active', d === n);
+  });
+  ensureCalendarRangeLoaded(false);
+  renderCalendarView();
+}
+
+function setCalItemFilter(f) {
+  CAL_ITEM_FILTER = f;
+  ['all', 'event', 'task'].forEach(function(k) {
+    var b = document.getElementById('cf_' + k);
+    if (b) b.classList.toggle('active', k === f);
+  });
+  renderCalendarView();
+}
+
+function shiftCalendarRange(dir) {
+  CAL_START_DATE = addDaysStrClient(CAL_START_DATE, dir * CAL_NUM_DAYS);
+  ensureCalendarRangeLoaded(false);
+  renderCalendarView();
+}
+
+function jumpCalendarToday() {
+  CAL_START_DATE = getTodayStrClient();
+  ensureCalendarRangeLoaded(false);
+  renderCalendarView();
+}
+
+function onPickCalendarStartDate(val) {
+  if (!val) return;
+  CAL_START_DATE = val;
+  ensureCalendarRangeLoaded(false);
+  renderCalendarView();
+}
+
+function ensureCalendarRangeLoaded(force) {
+  var endDate = addDaysStrClient(CAL_START_DATE, CAL_NUM_DAYS);
+  var key = CAL_START_DATE + '_' + endDate;
+  if (!force && LAST_FETCHED_CAL_KEY === key) return;
+  LAST_FETCHED_CAL_KEY = key;
+  if (IS_DEMO) return;
+  google.script.run
+    .withSuccessHandler(function(items) {
+      if (Array.isArray(items)) {
+        CAL_RANGE_ITEMS = items;
+        renderCalendarView();
+      }
+    })
+    .fetchCalendarRangeForUi(CAL_START_DATE, endDate);
+}
+
+function renderCalendarView() {
+  var dp = document.getElementById('calDatePicker');
+  if (dp) dp.value = CAL_START_DATE;
+  [1, 3, 5, 7].forEach(function(d) {
+    var b = document.getElementById('cdays_' + d);
+    if (b) b.classList.toggle('active', d === CAL_NUM_DAYS);
+  });
+
+  var days = [];
+  for (var i = 0; i < CAL_NUM_DAYS; i++) {
+    days.push(addDaysStrClient(CAL_START_DATE, i));
+  }
+  var today = getTodayStrClient();
+
+  var items = (CAL_RANGE_ITEMS && CAL_RANGE_ITEMS.length > 0 ? CAL_RANGE_ITEMS : (APP_DATA.calendarItems || [])).slice();
+  // タスクも日付があるものは統合表示
+  (APP_DATA.tasks || []).forEach(function(t) {
+    if (!t.due || t.quadrant === 'drop') return;
+    var exists = items.some(function(it) { return it.id === t.id; });
+    if (!exists) {
+      items.push({
+        id: t.id,
+        listId: t.listId,
+        itemType: 'task',
+        title: t.title,
+        dateStr: t.due,
+        startTime: t.startTime || '',
+        endTime: t.endTime || '',
+        isAllDay: !t.startTime,
+        isCompleted: t.status === 'completed',
+        isOverdue: !!t.isOverdue
+      });
+    }
+  });
+
+  if (CAL_ITEM_FILTER !== 'all') {
+    items = items.filter(function(it) { return it.itemType === CAL_ITEM_FILTER; });
+  }
+
+  var colTpl = '44px repeat(' + CAL_NUM_DAYS + ', minmax(' + (CAL_NUM_DAYS > 3 ? '105px' : '0px') + ', 1fr))';
+  var html = '<div class="gcal-scroll-x' + (CAL_NUM_DAYS === 1 ? ' is-single-day' : '') + '"><div class="gcal-inner">';
+
+  // 日付ヘッダー行
+  html += '<div class="gcal-head-row" style="grid-template-columns:' + colTpl + ';"><div class="gcal-head-cell" style="border-left:none;">時間</div>';
+  days.forEach(function(ds) {
+    html += '<div class="gcal-head-cell' + (ds === today ? ' is-today' : '') + '">' + formatDateHeadingJP(ds) + '</div>';
+  });
+  html += '</div>';
+
+  // 終日行
+  html += '<div class="gcal-allday-row" style="grid-template-columns:' + colTpl + ';"><div class="gcal-allday-cell" style="border-left:none;font-size:10px;color:#64748b;justify-content:center;text-align:center;">終日</div>';
+  days.forEach(function(ds) {
+    var allDayItems = items.filter(function(it) { return it.dateStr === ds && (it.isAllDay || !it.startTime); });
+    html += '<div class="gcal-allday-cell" onclick="openCreateCalModal(\'' + ds + '\',\'\')">' +
+      allDayItems.map(function(it) {
+        CAL_ITEMS_BY_ID[it.id] = it;
+        var cls = it.itemType === 'task' ? (it.isOverdue ? 'color-task-overdue' : 'color-task-normal') : 'color-event';
+        return '<div class="gcal-chip ' + cls + (it.isCompleted ? ' is-done' : '') + '" onclick="event.stopPropagation();openEditCalModal(\'' + escapeHtml(it.id) + '\')">' +
+          (it.itemType === 'task' ? '☑️ ' : '') + escapeHtml(it.title) +
+        '</div>';
+      }).join('') +
+    '</div>';
+  });
+  html += '</div>';
+
+  // タイムライン本体（6:00〜23:00）
+  html += '<div class="gcal-timeline-y"><div class="gcal-body-row" style="grid-template-columns:' + colTpl + ';">';
+  html += '<div class="gcal-hours-col">';
+  for (var h = 6; h <= 23; h++) {
+    html += '<div class="gcal-hour-slot">' + h + ':00</div>';
+  }
+  html += '</div>';
+
+  days.forEach(function(ds) {
+    var timedItems = items.filter(function(it) { return it.dateStr === ds && !it.isAllDay && it.startTime; });
+    html += '<div class="gcal-day-lane" style="height:' + (18 * 64) + 'px;" onclick="openCreateCalModal(\'' + ds + '\',\'10:00\')">';
+    timedItems.forEach(function(it) {
+      CAL_ITEMS_BY_ID[it.id] = it;
+      var sp = String(it.startTime).split(':');
+      var sh = Number(sp[0] || 9);
+      var sm = Number(sp[1] || 0);
+      var ep = String(it.endTime || '').split(':');
+      var eh = ep[0] ? Number(ep[0]) : (sh + 1);
+      var em = ep[1] ? Number(ep[1]) : sm;
+
+      var topPx = Math.max(0, ((sh - 6) * 60 + sm) * (64 / 60));
+      var durMin = Math.max(30, (eh * 60 + em) - (sh * 60 + sm));
+      var heightPx = Math.max(24, durMin * (64 / 60));
+
+      var cls = it.itemType === 'task' ? (it.isOverdue ? 'color-task-overdue' : 'color-task-normal') : 'color-event';
+      var bgStyle = (it.itemType === 'event' && it.colorId) ? ('background:' + getColorHexById(it.colorId) + ';') : '';
+
+      html += '<div class="gcal-chip gcal-abs-item ' + cls + (it.isCompleted ? ' is-done' : '') + '" style="top:' + topPx + 'px;height:' + heightPx + 'px;left:2px;right:2px;' + bgStyle + '" onclick="event.stopPropagation();openEditCalModal(\'' + escapeHtml(it.id) + '\')">' +
+        '<div style="font-size:9.5px;opacity:0.9;">' + escapeHtml(it.startTime) + (it.endTime ? '〜' + escapeHtml(it.endTime) : '') + '</div>' +
+        '<div>' + (it.itemType === 'task' ? '☑️ ' : '') + escapeHtml(it.title) + '</div>' +
+      '</div>';
+    });
+    html += '</div>';
+  });
+
+  html += '</div></div></div></div>';
+  document.getElementById('calendarList').innerHTML = html;
+}
+
+function getColorHexById(cid) {
+  var found = COLOR_PALETTE.find(function(c) { return c.id === String(cid); });
+  return found ? found.hex : '#8e24aa';
+}
+
+function openCreateCalModal(dateStr, startTime) {
+  var ds = dateStr || CAL_START_DATE || getTodayStrClient();
+  var st = startTime || '10:00';
+  var et = st ? (('0' + Math.min(23, Number(st.split(':')[0]) + 1)).slice(-2) + ':' + st.split(':')[1]) : '';
+  document.getElementById('calModalTitle').textContent = '➕ 予定・タスクを追加';
+  document.getElementById('calModalBody').innerHTML =
+    '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
+      '<label style="font-size:12px;font-weight:800;"><input type="radio" name="newCalType" value="event" checked> 📅 カレンダー予定</label>' +
+      '<label style="font-size:12px;font-weight:800;"><input type="radio" name="newCalType" value="task"> ☑️ タスク</label>' +
+    '</div>' +
+    '<input id="calNewTitle" class="inp" placeholder="タイトルを入力...">' +
+    '<input type="date" id="calNewDate" class="inp" value="' + escapeHtml(ds) + '">' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">' +
+      '<input type="time" id="calNewStart" class="inp" style="margin-bottom:0;" value="' + escapeHtml(st) + '">' +
+      '<input type="time" id="calNewEnd" class="inp" style="margin-bottom:0;" value="' + escapeHtml(et) + '">' +
+    '</div>' +
+    '<textarea id="calNewDesc" class="reply-input" style="margin-bottom:8px;" placeholder="メモ・場所など（任意）"></textarea>' +
+    '<button class="btn btn-send" style="width:100%;justify-content:center;background:#0d9488;" onclick="submitCreateCalModal()">💾 保存する</button>';
+  document.getElementById('calEditModal').style.display = 'flex';
+}
+
+function submitCreateCalModal() {
+  var title = document.getElementById('calNewTitle').value.trim();
+  if (!title) { showToast('⚠️ タイトルを入力してください'); return; }
+  var typeEl = document.querySelector('input[name="newCalType"]:checked');
+  var isTask = typeEl && typeEl.value === 'task';
+  var ds = document.getElementById('calNewDate').value || getTodayStrClient();
+  var st = document.getElementById('calNewStart').value || '';
+  var et = document.getElementById('calNewEnd').value || '';
+  var desc = document.getElementById('calNewDesc').value.trim();
+
+  closeModal('calEditModal');
+  showToast('💾 保存中...');
+  google.script.run
+    .withSuccessHandler(function() {
+      showToast('✅ 追加しました');
+      LAST_FETCHED_CAL_KEY = '';
+      syncLatest(true, false);
+    })
+    .createCalendarItemFromApp({
+      title: title,
+      dateStr: ds,
+      startTime: st,
+      endTime: et,
+      isAllDay: !st,
+      isTask: isTask,
+      description: desc
+    });
+}
+
+function openEditCalModal(itemId) {
+  var it = CAL_ITEMS_BY_ID[itemId];
+  if (!it) return;
+  document.getElementById('calModalTitle').textContent = (it.itemType === 'task' ? '☑️ タスク編集' : '📅 予定編集');
+  document.getElementById('calModalBody').innerHTML =
+    '<input id="calEditTitle" class="inp" value="' + escapeHtml(it.title) + '">' +
+    '<input type="date" id="calEditDate" class="inp" value="' + escapeHtml(it.dateStr || getTodayStrClient()) + '">' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">' +
+      '<input type="time" id="calEditStart" class="inp" style="margin-bottom:0;" value="' + escapeHtml(it.startTime || '') + '">' +
+      '<input type="time" id="calEditEnd" class="inp" style="margin-bottom:0;" value="' + escapeHtml(it.endTime || '') + '">' +
+    '</div>' +
+    '<div style="display:flex;justify-content:space-between;gap:6px;">' +
+      '<button class="btn btn-danger" onclick="deleteCalItemFromModal(\'' + escapeHtml(it.id) + '\',\'' + escapeHtml(it.itemType) + '\',\'' + escapeHtml(it.listId || '') + '\')">🗑️ 削除</button>' +
+      '<button class="btn btn-send" style="background:#0d9488;" onclick="saveEditCalModal(\'' + escapeHtml(it.id) + '\',\'' + escapeHtml(it.itemType) + '\',\'' + escapeHtml(it.listId || '') + '\')">💾 更新する</button>' +
+    '</div>';
+  document.getElementById('calEditModal').style.display = 'flex';
+}
+
+function saveEditCalModal(id, itemType, listId) {
+  var title = document.getElementById('calEditTitle').value.trim();
+  var ds = document.getElementById('calEditDate').value;
+  var st = document.getElementById('calEditStart').value;
+  var et = document.getElementById('calEditEnd').value;
+  closeModal('calEditModal');
+  showToast('💾 更新中...');
+  google.script.run
+    .withSuccessHandler(function() {
+      showToast('✅ 更新しました');
+      LAST_FETCHED_CAL_KEY = '';
+      syncLatest(true, false);
+    })
+    .updateCalendarItemFromApp({ id: id, itemType: itemType, listId: listId, title: title, dateStr: ds, startTime: st, endTime: et, isAllDay: !st });
+}
+
+function deleteCalItemFromModal(id, itemType, listId) {
+  closeModal('calEditModal');
+  showToast('🗑️ 削除中...');
+  google.script.run
+    .withSuccessHandler(function() {
+      showToast('✅ 削除しました');
+      LAST_FETCHED_CAL_KEY = '';
+      syncLatest(true, false);
+    })
+    .deleteCalendarItemFromApp(id, itemType, listId);
+}
+
+// 時計ピッカー簡易ハンドラ
+function closeClockPicker() { closeModal('clockPickerModal'); }
+function setClockPickerStage() {}
+function clearClockPickerTime() { closeClockPicker(); }
+function confirmClockPicker() { closeClockPicker(); }
+
+// =========================================================================
+// 転記（通話メモ・議事録 ➔ Googleチャットスペース転送）
+// =========================================================================
+function renderTransferView() {
+  var all = APP_DATA.transfers || [];
+  var pend = all.filter(function(t) { return (t.status || 'pending') === 'pending'; });
+  var ign = all.filter(function(t) { return t.status === 'ignored'; });
+  var done = all.filter(function(t) { return t.status === 'done'; });
+
+  document.getElementById('cntTrPending').textContent = pend.length;
+  document.getElementById('cntTrIgnored').textContent = ign.length;
+  document.getElementById('cntTrDone').textContent = done.length;
+
+  document.getElementById('trtabPending').className = 'stab' + (CURRENT_TRANSFER_STATUS === 'pending' ? ' active-unreplied' : '');
+  document.getElementById('trtabIgnored').className = 'stab' + (CURRENT_TRANSFER_STATUS === 'ignored' ? ' active-ignored' : '');
+  document.getElementById('trtabDone').className = 'stab' + (CURRENT_TRANSFER_STATUS === 'done' ? ' active-replied' : '');
+
+  document.getElementById('transferPendingPane').classList.toggle('hidden', CURRENT_TRANSFER_STATUS !== 'pending');
+  document.getElementById('transferIgnoredPane').classList.toggle('hidden', CURRENT_TRANSFER_STATUS !== 'ignored');
+  document.getElementById('transferDonePane').classList.toggle('hidden', CURRENT_TRANSFER_STATUS !== 'done');
+
+  var bulkBar = document.getElementById('transferBulkBar');
+  bulkBar.classList.toggle('hidden', pend.length === 0);
+
+  document.getElementById('transferPendingList').innerHTML = buildTransferCardsHtml(pend, 'pending');
+  document.getElementById('transferIgnoredList').innerHTML = buildTransferCardsHtml(ign, 'ignored');
+  document.getElementById('transferDoneList').innerHTML = buildTransferCardsHtml(done, 'done');
+  updateSelectedTransferCount();
+}
+
+function buildTransferHtmlForContainer(isDock) {
+  var pend = (APP_DATA.transfers || []).filter(function(t) { return (t.status || 'pending') === 'pending'; });
+  if (pend.length === 0) return '<div class="empty">未転記のメモはありません</div>';
+  return buildTransferCardsHtml(pend, 'pending');
+}
+
+function buildTransferCardsHtml(list, mode) {
+  if (!list || list.length === 0) return '<div class="empty">該当する記録はありません</div>';
+  var spaceOpts = '<option value="">-- 転記先スペースを選択 --</option>' + (APP_DATA.spaces || []).map(function(s) {
+    return '<option value="' + escapeHtml(s.name) + '">' + escapeHtml(s.displayName || s.name) + '</option>';
+  }).join('');
+
+  return list.map(function(tr) {
+    var checked = !!SELECTED_TRANSFER_IDS[tr.id];
+    var selHtml = '<select id="trSpace_' + escapeHtml(tr.id) + '" class="inp" style="margin-bottom:6px;" onchange="onChangeTransferSpace(\'' + escapeHtml(tr.id) + '\',this.value)">' +
+      spaceOpts.replace('value="' + escapeHtml(tr.targetSpace || '') + '"', 'value="' + escapeHtml(tr.targetSpace || '') + '" selected') +
+    '</select>';
+
+    var actions = '';
+    if (mode === 'pending') {
+      actions = '<div class="transfer-controls">' +
+        '<button class="btn btn-ignore" onclick="setTransferIgnore(\'' + escapeHtml(tr.id) + '\',true)">🚫 転記不要</button>' +
+        '<button class="btn btn-send" style="background:var(--tr-col);" onclick="executeSingleTransfer(\'' + escapeHtml(tr.id) + '\')">🚀 転記する</button>' +
+      '</div>';
+    } else if (mode === 'ignored') {
+      actions = '<div class="transfer-controls"><button class="btn btn-undo" onclick="setTransferIgnore(\'' + escapeHtml(tr.id) + '\',false)">↩ 未転記に戻す</button></div>';
+    }
+
+    return '<div class="transfer-card">' +
+      '<div class="transfer-head"><div class="transfer-head-left">' +
+        (mode === 'pending' ? '<input type="checkbox" class="transfer-chk" ' + (checked ? 'checked' : '') + ' onchange="toggleTransferCheck(\'' + escapeHtml(tr.id) + '\',this.checked)">' : '') +
+        '<div class="transfer-title">' + escapeHtml(tr.title || '記録メモ') + '</div>' +
+      '</div><span style="font-size:10.5px;color:#64748b;">' + formatSmartRoomTimeJP(tr.timestamp) + '</span></div>' +
+      (mode === 'pending' ? selHtml : '') +
+      '<textarea id="trText_' + escapeHtml(tr.id) + '" class="transfer-editor">' + escapeHtml(tr.text || '') + '</textarea>' +
+      actions +
+    '</div>';
+  }).join('');
+}
+
+function toggleTransferCheck(id, chk) {
+  SELECTED_TRANSFER_IDS[id] = chk;
+  updateSelectedTransferCount();
+}
+
+function toggleSelectAllTransfers(chk) {
+  (APP_DATA.transfers || []).forEach(function(t) {
+    if ((t.status || 'pending') === 'pending') SELECTED_TRANSFER_IDS[t.id] = chk;
+  });
+  renderTransferView();
+}
+
+function updateSelectedTransferCount() {
+  var cnt = Object.keys(SELECTED_TRANSFER_IDS).filter(function(k) { return SELECTED_TRANSFER_IDS[k]; }).length;
+  var el = document.getElementById('cntTrSelected');
+  if (el) el.textContent = cnt;
+}
+
+function onChangeTransferSpace(id, spaceName) {
+  (APP_DATA.transfers || []).forEach(function(t) { if (t.id === id) t.targetSpace = spaceName; });
+  google.script.run.saveTransferTargetSpace(id, spaceName);
+}
+
+function setTransferIgnore(id, ign) {
+  (APP_DATA.transfers || []).forEach(function(t) { if (t.id === id) t.status = ign ? 'ignored' : 'pending'; });
+  renderAll();
+  google.script.run.withSuccessHandler(function() { syncLatest(true, false); }).setTransferIgnoreStatus(id, ign);
+}
+
+function executeSingleTransfer(id) {
+  var spEl = document.getElementById('trSpace_' + id);
+  var txEl = document.getElementById('trText_' + id);
+  var spaceName = spEl ? spEl.value : '';
+  var text = txEl ? txEl.value.trim() : '';
+  if (!spaceName) { showToast('⚠️ 転記先スペースを選択してください'); return; }
+  if (!text) { showToast('⚠️ 本文が空です'); return; }
+  showToast('🚀 転記送信中...');
+  google.script.run
+    .withSuccessHandler(function() {
+      showToast('✅ Googleチャットへ転記しました');
+      syncLatest(true, false);
+    })
+    .executeTransferItems([{ id: id, targetSpace: spaceName, text: text }]);
+}
+
+function runBulkTransfer() {
+  var items = [];
+  (APP_DATA.transfers || []).forEach(function(t) {
+    if ((t.status || 'pending') === 'pending' && SELECTED_TRANSFER_IDS[t.id]) {
+      var spEl = document.getElementById('trSpace_' + t.id);
+      var txEl = document.getElementById('trText_' + t.id);
+      var sp = spEl ? spEl.value : (t.targetSpace || '');
+      var tx = txEl ? txEl.value.trim() : (t.text || '');
+      if (sp && tx) items.push({ id: t.id, targetSpace: sp, text: tx });
+    }
+  });
+  if (items.length === 0) { showToast('⚠️ 転記先が設定されたチェック項目がありません'); return; }
+  showToast('🚀 ' + items.length + '件を一括転記中...');
+  google.script.run
+    .withSuccessHandler(function() {
+      SELECTED_TRANSFER_IDS = {};
+      showToast('✅ 一括転記が完了しました');
+      syncLatest(true, false);
+    })
+    .executeTransferItems(items);
+}
+
+// =========================================================================
+// よく使うリンク集 ＆ 設定ビュー
+// =========================================================================
+function renderLinksView() {
+  var list = APP_DATA.links || [];
+  document.getElementById('cntCustomLinks').textContent = list.length;
+  document.getElementById('customLinksList').innerHTML = buildLinksHtmlForContainer();
+}
+
+function buildLinksHtmlForContainer() {
+  var list = APP_DATA.links || [];
+  if (list.length === 0) return '<div class="empty">登録されたリンクはまだありません</div>';
+  return list.map(function(lk, idx) {
+    return '<div class="link-card">' +
+      '<a class="link-main" href="' + escapeHtml(lk.url) + '" target="_blank" rel="noopener noreferrer">' +
+        '<div class="link-title">🔗 ' + escapeHtml(lk.title) + '</div>' +
+        '<div class="link-url">' + escapeHtml(lk.url) + '</div>' +
+      '</a>' +
+      '<button class="btn btn-danger" onclick="deleteCustomLinkItem(' + idx + ')">削除</button>' +
+    '</div>';
+  }).join('');
+}
+
+function addCustomLinkItem() {
+  var title = document.getElementById('newLinkTitleInp').value.trim();
+  var url = document.getElementById('newLinkUrlInp').value.trim();
+  if (!title || !url) { showToast('⚠️ サイト名とURLを入力してください'); return; }
+  APP_DATA.links = APP_DATA.links || [];
+  APP_DATA.links.push({ id: 'lk_' + Date.now(), title: title, url: url });
+  document.getElementById('newLinkTitleInp').value = '';
+  document.getElementById('newLinkUrlInp').value = '';
+  renderLinksView();
+  google.script.run.withSuccessHandler(function() { showToast('✅ リンクを保存しました'); }).saveCustomLinks(APP_DATA.links);
+}
+
+function deleteCustomLinkItem(idx) {
+  APP_DATA.links.splice(idx, 1);
+  renderLinksView();
+  google.script.run.withSuccessHandler(function() { showToast('🗑️ リンクを削除しました'); }).saveCustomLinks(APP_DATA.links);
+}
+
+function renderSettingsView() {
+  var cfg = APP_DATA.config || {};
+  document.getElementById('cfgAppDisplayName').value = cfg.appDisplayName || '柴田大輝';
+  document.getElementById('cfgMobileEmailAlert').checked = !!cfg.mobileEmailAlert;
+  document.getElementById('cfgAllMention').checked = !!cfg.includeAllMention;
+  document.getElementById('cfgGmailBridge').value = cfg.gmailBridgeUrl || '';
+  document.getElementById('cfgLineToken').value = cfg.lineAccessToken || '';
+  document.getElementById('cfgLineAddUrl').value = cfg.lineAddUrl || '';
+
+  var rules = cfg.mentionRules || [];
+  document.getElementById('mentionRulesList').innerHTML = rules.map(function(r, i) {
+    return '<div class="mention-chip-row"><span>📣 ' + escapeHtml(r) + '</span><button class="btn btn-danger" onclick="removeMentionRule(' + i + ')">削除</button></div>';
+  }).join('');
+
+  var q = SETTINGS_SPACE_QUERY.toLowerCase();
+  var spaces = (APP_DATA.spaces || []).filter(function(s) {
+    return !q || String(s.displayName || s.name).toLowerCase().indexOf(q) >= 0;
+  });
+  document.getElementById('spaceSettingsBody').innerHTML = spaces.map(function(s) {
+    var mode = s.mode || 'off';
+    return '<tr><td><strong>' + escapeHtml(s.displayName || s.name) + '</strong><div style="font-size:10px;color:#64748b;">' + escapeHtml(s.spaceType || '') + '</div></td>' +
+      '<td><select class="mode-sel" onchange="onChangeSpaceMode(\'' + escapeHtml(s.name) + '\',this.value)">' +
+        '<option value="all"' + (mode === 'all' ? ' selected' : '') + '>すべて</option>' +
+        '<option value="mention"' + (mode === 'mention' ? ' selected' : '') + '>条件付</option>' +
+        '<option value="off"' + (mode === 'off' ? ' selected' : '') + '>対象外</option>' +
+      '</select></td></tr>';
+  }).join('');
+}
+
+function saveAppDisplayNameSetting() {
+  var name = document.getElementById('cfgAppDisplayName').value.trim() || '柴田大輝';
+  APP_DATA.config.appDisplayName = name;
+  applyAppDisplayName();
+  google.script.run.withSuccessHandler(function() { showToast('✅ 表示名を保存しました'); }).saveAppConfig(APP_DATA.config);
+}
+
+function saveMobileAlertConfig() {
+  APP_DATA.config.mobileEmailAlert = document.getElementById('cfgMobileEmailAlert').checked;
+  google.script.run.withSuccessHandler(function() { showToast('✅ 通知設定を保存しました'); }).saveAppConfig(APP_DATA.config);
+}
+
+function addMentionRule() {
+  var val = document.getElementById('newMentionKeyword').value.trim();
+  if (!val) return;
+  APP_DATA.config.mentionRules = APP_DATA.config.mentionRules || [];
+  APP_DATA.config.mentionRules.push(val);
+  document.getElementById('newMentionKeyword').value = '';
+  renderSettingsView();
+  google.script.run.withSuccessHandler(function() { showToast('✅ キーワードを追加しました'); }).saveAppConfig(APP_DATA.config);
+}
+
+function removeMentionRule(idx) {
+  APP_DATA.config.mentionRules.splice(idx, 1);
+  renderSettingsView();
+  google.script.run.withSuccessHandler(function() { showToast('🗑️ 削除しました'); }).saveAppConfig(APP_DATA.config);
+}
+
+function saveMentionConfigAuto() {
+  APP_DATA.config.includeAllMention = document.getElementById('cfgAllMention').checked;
+  google.script.run.withSuccessHandler(function() { showToast('✅ メンション設定を保存しました'); }).saveAppConfig(APP_DATA.config);
+}
+
+function saveExternalConfig() {
+  APP_DATA.config.gmailBridgeUrl = document.getElementById('cfgGmailBridge').value.trim();
+  APP_DATA.config.lineAccessToken = document.getElementById('cfgLineToken').value.trim();
+  APP_DATA.config.lineAddUrl = document.getElementById('cfgLineAddUrl').value.trim();
+  google.script.run.withSuccessHandler(function() { showToast('✅ 外部連携設定を保存しました'); }).saveAppConfig(APP_DATA.config);
+}
+
+function runGmailBridgeTest() {
+  var url = document.getElementById('cfgGmailBridge').value.trim();
+  var resEl = document.getElementById('gmailTestResult');
+  resEl.innerHTML = '<div class="ok-banner">接続テスト中...</div>';
+  google.script.run
+    .withSuccessHandler(function(r) {
+      resEl.innerHTML = '<div class="ok-banner">✅ 接続成功: ' + escapeHtml(JSON.stringify(r)) + '</div>';
+    })
+    .withFailureHandler(function(e) {
+      resEl.innerHTML = '<div class="err-banner">⚠️ 接続失敗: ' + escapeHtml(e.message) + '</div>';
+    })
+    .testGmailBridgeConnection(url);
+}
+
+function onChangeSpaceMode(spaceName, mode) {
+  (APP_DATA.spaces || []).forEach(function(s) { if (s.name === spaceName) s.mode = mode; });
+  google.script.run.withSuccessHandler(function() { showToast('✅ スペース通知設定を保存しました'); }).saveSpaceSetting(spaceName, mode);
+}
+
+function requestMobileNotifPermission() {
+  if ('Notification' in window) {
+    Notification.requestPermission().then(function(p) {
+      showToast(p === 'granted' ? '🔔 ブラウザ通知が有効になりました' : '⚠️ 通知がブロックされています');
+    });
+  }
+}
+</script>
+</body>
+</html>
