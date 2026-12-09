@@ -7292,47 +7292,99 @@
     startListen();
   };
 
+  var failStreak = 0;
+
   function startListen() {
     if (!hfActive) return;
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { setSlim('⚠️ このブラウザは音声認識に非対応です', false); hfActive = false; updateBtn(false); return; }
+    if (!SR) {
+      setSlim('⚠️ このブラウザは音声認識に非対応です', false);
+      hfActive = false; updateBtn(false);
+      return;
+    }
     try {
       if (recInst) { try { recInst.abort(); } catch (e) {} }
       var rec = new SR();
-      rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = false;
+      rec.lang = 'ja-JP';
+      rec.interimResults = true;
+      rec.continuous = true;
       recInst = rec;
-      var finalTxt = '', timer = null;
+      var finalTxt = '', timer = null, gotAnyInput = false;
 
       rec.onstart = function() {
-        isListening = true; updateBtn(true);
-        setSlim(pendingAct ? '🎙️ 実行しますか？（「はい」または「いいえ」）' : '🎙️ お話しください...（話し終わると自動送信）', !!pendingAct);
+        isListening = true;
+        updateBtn(true);
+        setSlim(pendingAct ? '🎙️ 「はい」または「いいえ」とお答えください' : '🎙️ 聞き取り中... お話しください', !!pendingAct);
       };
+
       rec.onresult = function(ev) {
+        gotAnyInput = true;
+        failStreak = 0;
         var interim = '';
         for (var i = ev.resultIndex; i < ev.results.length; i++) {
           var tr = ev.results[i][0].transcript;
-          if (ev.results[i].isFinal) finalTxt += tr; else interim += tr;
+          if (ev.results[i].isFinal) finalTxt += tr;
+          else interim += tr;
         }
         var pv = (finalTxt + interim).trim();
         if (pv) setSlim('🗣️ 「' + pv + '」', !!pendingAct);
         clearTimeout(timer);
-        if (finalTxt.trim()) timer = setTimeout(function() { try { rec.stop(); } catch (e) {} }, 900);
+        if (pv) {
+          timer = setTimeout(function() {
+            var textToSend = (finalTxt || interim).trim();
+            finalTxt = textToSend;
+            try { rec.stop(); } catch (e) {}
+          }, 1200);
+        }
       };
+
       rec.onerror = function(ev) {
-        isListening = false; updateBtn(false);
-        if (ev.error === 'not-allowed') { setSlim('⚠️ マイク許可が必要です（URL左の鍵マークから許可）', false); hfActive = false; return; }
-        if (ev.error === 'no-speech' && hfActive && !isSpeaking) { setTimeout(startListen, 350); return; }
-        if (ev.error !== 'aborted') { setSlim('⚠️ 音声エラー: ' + ev.error, false); hfActive = false; }
+        isListening = false;
+        updateBtn(false);
+        if (ev.error === 'aborted') return;
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+          setSlim('⚠️ マイク許可が必要です（アドレスバー左の🔒からマイクを許可）', false);
+          hfActive = false;
+          return;
+        }
+        if (ev.error === 'audio-capture') {
+          setSlim('⚠️ マイクが見つかりません（Chromebookのマイク設定を確認）', false);
+          hfActive = false;
+          return;
+        }
+        if (ev.error === 'no-speech') {
+          setSlim('🎙️ 声が聞こえませんでした。もう一度お話しください...', !!pendingAct);
+          return;
+        }
+        setSlim('⚠️ 音声エラー: ' + ev.error, false);
+        hfActive = false;
       };
+
       rec.onend = function() {
-        clearTimeout(timer); isListening = false; updateBtn(false);
+        clearTimeout(timer);
+        isListening = false;
+        updateBtn(false);
         var spoken = finalTxt.trim();
         if (!hfActive) return;
-        if (spoken) handleSpoken(spoken);
-        else if (!isSpeaking) setTimeout(startListen, 300);
+        if (spoken) {
+          failStreak = 0;
+          handleSpoken(spoken);
+        } else if (!isSpeaking) {
+          if (!gotAnyInput) failStreak++;
+          if (failStreak >= 3) {
+            hfActive = false;
+            setSlim('⚠️ マイクが反応しません（URL左の🔒でマイク許可を確認し再タップ）', false);
+            return;
+          }
+          setTimeout(startListen, 600);
+        }
       };
+
       rec.start();
-    } catch (e) { isListening = false; hfActive = false; updateBtn(false); setSlim('⚠️ 起動エラー: ' + e.message, false); }
+    } catch (e) {
+      isListening = false; hfActive = false; updateBtn(false);
+      setSlim('⚠️ 起動エラー: ' + e.message, false);
+    }
   }
 
   function handleSpoken(utterance) {
@@ -7349,26 +7401,55 @@
     pendingAct = null;
     setSlim('⏳ 考え中: 「' + utterance + '」', false);
 
-    var d = window.APP_DATA || {};
+    var d = window.realData || window.APP_DATA || {};
     var ctx = {
       today: typeof getTodayStrClient === 'function' ? getTodayStrClient() : '',
-      currentTab: window.CURRENT_MENU || '',
-      unrepliedChats: (d.chats || []).filter(function(m) { return m.status === 'unreplied' && !m.isMine; }).slice(0, 12).map(function(m) {
-        return { id: m.id, roomId: m.roomId, roomName: m.roomName, sender: m.sender, text: m.text };
+      currentTab: (window.ui && window.ui.menu) || '',
+      unrepliedChats: (d.chats || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 12).map(function(m) {
+        return { id: m.id, spaceName: m.spaceName, sender: m.sender, person: m.senderPersonName, text: m.text };
       }),
-      unrepliedLines: (d.lines || []).filter(function(m) { return m.status === 'unreplied' && !m.isMine; }).slice(0, 12).map(function(m) {
+      unrepliedLines: (d.lines || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 12).map(function(m) {
         return { id: m.id, userId: m.userId, sender: m.sender, text: m.text };
       }),
       unrepliedMails: (d.mails || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 8).map(function(m) {
-        return { id: m.id, sender: m.sender, subject: m.subject, snippet: m.snippet };
+        return { id: m.id, sender: m.sender, subject: m.subject, text: m.text };
       }),
-      tasks: (d.tasks || []).filter(function(t) { return t.status !== 'completed'; }).slice(0, 20).map(function(t) {
-        return { id: t.id, listId: t.listId, title: t.title, due: t.due, startTime: t.startTime, quadrant: t.quadrant };
+      tasks: (d.tasks || []).filter(function(t) { return !t.isCompleted; }).slice(0, 20).map(function(t) {
+        return { id: t.id, listId: t.listId, title: t.title, dueDate: t.dueDate, quadrant: t.quadrant };
       }),
-      events: (window.CAL_RANGE_ITEMS || d.calendarItems || []).slice(0, 25).map(function(ev) {
-        return { id: ev.id, title: ev.title, dateStr: ev.dateStr, startTime: ev.startTime, endTime: ev.endTime, isAllDay: ev.isAllDay };
+      events: ((d.calendarBundle && d.calendarBundle.itemsByDate && d.calendarBundle.itemsByDate[getTodayStrClient()]) || []).slice(0, 25).map(function(ev) {
+        return { id: ev.id, title: ev.title, dateStr: ev.dateStr, timeLabel: ev.timeLabel };
       })
     };
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (!res || res.ok === false) {
+          var err = (res && res.speech) || '応答を取得できませんでした。';
+          setSlim('⚠️ ' + err, false);
+          speak(err, function() { if (hfActive) startListen(); });
+          return;
+        }
+        if (res.requireConfirm && res.action) {
+          pendingAct = res.action;
+          var cs = res.confirmSpeech || res.speech || '実行してよろしいですか？';
+          setSlim('❓ ' + cs, true);
+          speak(cs + '。よろしければ「はい」とお答えください。', function() { if (hfActive) startListen(); });
+          return;
+        }
+        if (res.action && res.action.type && res.action.type !== 'chat_only' && res.action.type !== 'none') {
+          runAiAct(res.action);
+        }
+        var sp = res.speech || '了解しました。';
+        setSlim('🔊 ' + sp, false);
+        speak(sp, function() { if (hfActive) startListen(); });
+      })
+      .withFailureHandler(function() {
+        setSlim('⚠️ 通信エラーが発生しました', false);
+        speak('通信エラーが発生しました。', function() { if (hfActive) startListen(); });
+      })
+      .processAiAgentCommand(utterance, ctx);
+  }
 
     google.script.run
       .withSuccessHandler(function(res) {
