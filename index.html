@@ -7396,6 +7396,50 @@
     }
   }
 
+  function buildRichAiContext() {
+    var d = window.realData || {};
+    var todayStr = typeof getTodayStrClient === 'function' ? getTodayStrClient() : '';
+    var eventsList = [];
+    var byDate = (d.calendarBundle && d.calendarBundle.itemsByDate) || {};
+    Object.keys(byDate).sort().slice(0, 7).forEach(function(ds) {
+      (byDate[ds] || []).forEach(function(ev) {
+        eventsList.push({
+          id: ev.id, listId: ev.listId || '@default', itemType: ev.itemType || 'event',
+          title: ev.title, dateStr: ev.dateStr || ds, timeLabel: ev.timeLabel, isAllDay: !!ev.isAllDay
+        });
+      });
+    });
+
+    return {
+      today: todayStr,
+      currentTab: (window.ui && window.ui.menu) || '',
+      activeChatSpace: (window.ui && window.ui.activeChatSpace) || '',
+      activeLineUser: (window.ui && window.ui.activeLineUser) || '',
+      unrepliedChats: (d.chats || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 15).map(function(m) {
+        return { id: m.id, spaceName: m.spaceName, spaceTitle: m.sender, sender: m.senderPersonName || m.sender, text: String(m.text || '').slice(0, 120), time: m.timeStr };
+      }),
+      chatSpaces: (d.spaceSettings || []).filter(function(sp) { return sp.notifyMode !== 'off'; }).slice(0, 30).map(function(sp) {
+        return { spaceName: sp.spaceName, displayName: sp.displayName, notifyMode: sp.notifyMode };
+      }),
+      unrepliedLines: (d.lines || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 15).map(function(m) {
+        return { id: m.id, userId: m.userId, sender: m.sender, text: String(m.text || '').slice(0, 120), time: m.timeStr };
+      }),
+      lineRooms: (d.lineRooms || []).slice(0, 20).map(function(r) {
+        return { userId: r.userId, displayName: r.displayName };
+      }),
+      unrepliedMails: (d.mails || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 10).map(function(m) {
+        return { id: m.id, sender: m.sender, subject: m.subject, text: String(m.text || '').slice(0, 120), time: m.timeStr };
+      }),
+      tasks: (d.tasks || []).filter(function(t) { return !t.isCompleted; }).slice(0, 30).map(function(t) {
+        return { id: t.id, listId: t.listId || '@default', title: t.title, assigner: t.assignerInfo || '', dueDate: t.dueDate || '', startTime: t.startTime || '', endTime: t.endTime || '', quadrant: t.quadrant || 'unassigned' };
+      }),
+      events: eventsList.slice(0, 40),
+      transfers: (d.transferPending || []).slice(0, 15).map(function(tr) {
+        return { transferKey: tr.transferKey, title: tr.title, selectedSpace: tr.selectedSpace || '' };
+      })
+    };
+  }
+
   function handleSpoken(utterance) {
     var norm = utterance.replace(/[。、！!？?\s]/g, '');
     if (pendingAct) {
@@ -7410,26 +7454,7 @@
     pendingAct = null;
     setSlim('⏳ 考え中: 「' + utterance + '」', false);
 
-    var d = window.realData || window.APP_DATA || {};
-    var ctx = {
-      today: typeof getTodayStrClient === 'function' ? getTodayStrClient() : '',
-      currentTab: (window.ui && window.ui.menu) || '',
-      unrepliedChats: (d.chats || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 12).map(function(m) {
-        return { id: m.id, spaceName: m.spaceName, sender: m.sender, person: m.senderPersonName, text: m.text };
-      }),
-      unrepliedLines: (d.lines || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 12).map(function(m) {
-        return { id: m.id, userId: m.userId, sender: m.sender, text: m.text };
-      }),
-      unrepliedMails: (d.mails || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 8).map(function(m) {
-        return { id: m.id, sender: m.sender, subject: m.subject, text: m.text };
-      }),
-      tasks: (d.tasks || []).filter(function(t) { return !t.isCompleted; }).slice(0, 20).map(function(t) {
-        return { id: t.id, listId: t.listId, title: t.title, dueDate: t.dueDate, quadrant: t.quadrant };
-      }),
-      events: ((d.calendarBundle && d.calendarBundle.itemsByDate && d.calendarBundle.itemsByDate[getTodayStrClient()]) || []).slice(0, 25).map(function(ev) {
-        return { id: ev.id, title: ev.title, dateStr: ev.dateStr, timeLabel: ev.timeLabel };
-      })
-    };
+    var ctx = buildRichAiContext();
 
     google.script.run
       .withSuccessHandler(function(res) {
@@ -7439,15 +7464,16 @@
           speak(err, function() { if (hfActive) startListen(); });
           return;
         }
-        if (res.requireConfirm && res.action) {
-          pendingAct = res.action;
+        var actList = Array.isArray(res.actions) ? res.actions : (res.action ? [res.action] : []);
+        if (res.requireConfirm && actList.length > 0) {
+          pendingAct = actList;
           var cs = res.confirmSpeech || res.speech || '実行してよろしいですか？';
           setSlim('❓ ' + cs, true);
           speak(cs + '。よろしければ「はい」とお答えください。', function() { if (hfActive) startListen(); });
           return;
         }
-        if (res.action && res.action.type && res.action.type !== 'chat_only' && res.action.type !== 'none') {
-          runAiAct(res.action);
+        if (actList.length > 0) {
+          dispatchAiActions(actList);
         }
         var sp = res.speech || '了解しました。';
         setSlim('🔊 ' + sp, false);
@@ -7462,9 +7488,9 @@
   }
 
   window.confirmPendingAiAction = function() {
-    var act = pendingAct; pendingAct = null;
-    if (!act) return;
-    runAiAct(act);
+    var acts = pendingAct; pendingAct = null;
+    if (!acts) return;
+    dispatchAiActions(Array.isArray(acts) ? acts : [acts]);
     setSlim('✅ 実行しました', false);
     speak('はい、実行しました。ほかにご用件はありますか？', function() { if (hfActive) startListen(); });
   };
@@ -7475,28 +7501,143 @@
     speak('かしこまりました、キャンセルしました。', function() { if (hfActive) startListen(); });
   };
 
-  function runAiAct(act) {
-    if (!act || !act.type) return;
-    var t = act.type;
-    if (t === 'switch_tab' && act.tab && typeof switchMenu === 'function') {
-      switchMenu(act.tab);
-    } else if (t === 'send_line' && act.targetId && act.text) {
-      google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, false); }).sendLineReplyFromApp(act.targetId, act.text);
-    } else if (t === 'send_chat' && act.targetId && act.text) {
-      google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, false); }).sendChatReplyFromApp(act.targetId, '', act.text, [], null);
-    } else if (t === 'send_mail' && act.targetId && act.text) {
-      google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, false); }).sendMailReplyFromApp(act.targetId, act.text, null);
-    } else if (t === 'create_event' && act.targetName) {
-      google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, false); }).createCalendarItemFromApp({
-        title: act.targetName, dateStr: act.dateStr || '', startTime: act.startTime || '', endTime: act.endTime || '', isAllDay: !act.startTime
-      });
-    } else if (t === 'create_task' && act.targetName) {
-      google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, false); }).createCalendarItemFromApp({
-        title: act.targetName, dateStr: act.dateStr || '', startTime: act.startTime || '', endTime: act.endTime || '', isTask: true
-      });
-    } else if (t === 'complete_task' && act.targetId) {
-      google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, false); }).setTaskCompletedFromApp(act.targetListId || '', act.targetId, true);
-    }
+  // 全操作対応・汎用ディスパッチャー（AIが返した操作リストをアプリ内関数へ自動ルーティング）
+  function dispatchAiActions(actions) {
+    if (!Array.isArray(actions)) return;
+
+    actions.forEach(function(act) {
+      if (!act || !act.type || act.type === 'chat_only' || act.type === 'none') return;
+      var t = act.type;
+
+      try {
+        if (t === 'switch_tab' && act.tab && typeof switchMenu === 'function') {
+          var tab = act.tab;
+          if ((tab === 'task' || tab === 'calendar') && window.innerWidth >= 900) tab = 'taskcal';
+          switchMenu(tab);
+
+        } else if (t === 'open_room') {
+          if (act.channel === 'chat' && act.targetId && typeof openChatSpaceRoom === 'function') {
+            switchMenu('chat'); openChatSpaceRoom(act.targetId);
+          } else if (act.channel === 'line' && act.targetId && typeof openLineTalkRoom === 'function') {
+            switchMenu('line'); openLineTalkRoom(act.targetId);
+          }
+
+        } else if (t === 'draft_reply') {
+          if (act.channel === 'line' && act.targetId) {
+            switchMenu('line');
+            if (typeof openLineTalkRoom === 'function') openLineTalkRoom(act.targetId);
+            setTimeout(function() {
+              var ta = document.querySelector('#msgList textarea');
+              if (ta) { ta.value = act.text || ''; ta.focus(); }
+            }, 80);
+          } else if (act.channel === 'chat' && act.targetId) {
+            switchMenu('chat');
+            var spId = act.targetId;
+            if (spId.indexOf('spaces/') !== 0) {
+              var hitC = ((window.realData && window.realData.chats) || []).find(function(c) { return c.id === spId; });
+              if (hitC) spId = hitC.spaceName;
+            }
+            if (spId && typeof openChatSpaceRoom === 'function') openChatSpaceRoom(spId);
+            setTimeout(function() {
+              var ta = document.querySelector('#msgList textarea');
+              if (ta) { ta.value = act.text || ''; ta.focus(); }
+            }, 100);
+          } else if (act.channel === 'mail' && act.targetId) {
+            switchMenu('mail');
+            setTimeout(function() {
+              var ta = document.getElementById('inp_' + act.targetId);
+              if (ta) { ta.value = act.text || ''; ta.focus(); }
+            }, 80);
+          }
+
+        } else if (t === 'send_chat' && act.spaceName && act.text) {
+          if (act.msgId) {
+            var cItem = ((window.realData && window.realData.chats) || []).find(function(c) { return c.id === act.msgId; });
+            if (cItem) {
+              cItem.status = 'replied';
+              if (typeof renderAll === 'function') renderAll();
+            }
+            google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, true); })
+              .sendChatReplyFromApp(act.msgId, act.spaceName, (cItem && cItem.threadName) || '', act.text, [], (cItem && cItem.senderUserId) ? [cItem.senderUserId] : []);
+          } else {
+            google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, true); })
+              .sendNewMessageFromApp({ channel: 'chat', target: act.spaceName, targetName: act.spaceName, text: act.text, files: [], mentionUserIds: [] });
+          }
+
+        } else if (t === 'send_line' && act.userId && act.text) {
+          ((window.realData && window.realData.lines) || []).forEach(function(l) {
+            if (l.userId === act.userId && l.status === 'unreplied') l.status = 'replied';
+          });
+          if (typeof renderAll === 'function') renderAll();
+          google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, true); })
+            .sendLineReplyFromApp(act.userId, act.partnerName || act.userId, act.text, []);
+
+        } else if (t === 'send_mail' && act.mailId && act.text) {
+          var mItem = ((window.realData && window.realData.mails) || []).find(function(m) { return m.id === act.mailId; });
+          if (mItem) { mItem.status = 'replied'; if (typeof renderAll === 'function') renderAll(); }
+          google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, true); })
+            .sendMailReplyFromApp(act.mailId, act.text, []);
+
+        } else if (t === 'send_stamp' && act.msgId && typeof sendChatStamp === 'function') {
+          sendChatStamp(act.msgId, act.emoji || '👍');
+
+        } else if (t === 'ignore_item' && act.channel && act.id && typeof toggleIgnoreItem === 'function') {
+          toggleIgnoreItem(act.channel, act.id, act.ignore !== false);
+
+        } else if (t === 'set_task_quadrant' && act.taskId && act.quadrant && typeof setQuadrant === 'function') {
+          setQuadrant(act.listId || '@default', act.taskId, act.quadrant);
+
+        } else if (t === 'update_task_time' && act.taskId && typeof applyDueDateAndTime === 'function') {
+          var dStr = act.dateStr || (typeof getTodayStrClient === 'function' ? getTodayStrClient() : '');
+          applyDueDateAndTime(act.listId || '@default', act.taskId, dStr, act.startTime || '', act.endTime || '');
+
+        } else if (t === 'complete_task' && act.taskId && typeof completeTask === 'function') {
+          completeTask(act.listId || '@default', act.taskId);
+
+        } else if (t === 'restore_task' && act.taskId && typeof restoreTask === 'function') {
+          restoreTask(act.listId || '@default', act.taskId);
+
+        } else if (t === 'create_task' && act.title) {
+          var td = act.dateStr || (typeof getTodayStrClient === 'function' ? getTodayStrClient() : '');
+          google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(false, true); })
+            .createCalendarItemFromApp({ itemType: 'task', title: act.title, dateStr: td, isAllDay: !act.startTime, startTime: act.startTime || '', endTime: act.endTime || '', recurrence: 'none' });
+
+        } else if (t === 'create_event' && act.title) {
+          var ed = act.dateStr || (typeof getTodayStrClient === 'function' ? getTodayStrClient() : '');
+          var st = act.startTime || '10:00';
+          var sp = st.split(':');
+          var et = act.endTime || (typeof minsToHHMMClient === 'function' ? minsToHHMMClient(Math.min(23 * 60 + 45, parseInt(sp[0], 10) * 60 + parseInt(sp[1], 10) + 60)) : '11:00');
+          google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(false, true); })
+            .createCalendarItemFromApp({ itemType: 'event', title: act.title, dateStr: ed, isAllDay: false, startTime: st, endTime: et, location: act.location || '', recurrence: 'none' });
+
+        } else if (t === 'move_or_resize_event' && act.id) {
+          var md = act.dateStr || (typeof getTodayStrClient === 'function' ? getTodayStrClient() : '');
+          var mst = act.startTime || '09:00';
+          var msp = mst.split(':');
+          var met = act.endTime || (typeof minsToHHMMClient === 'function' ? minsToHHMMClient(Math.min(23 * 60 + 45, parseInt(msp[0], 10) * 60 + parseInt(msp[1], 10) + 30)) : '');
+          if (act.itemType === 'task' && typeof applyDueDateAndTime === 'function') {
+            applyDueDateAndTime(act.listId || '@default', act.id, md, act.toAllDay ? '' : mst, act.toAllDay ? '' : met);
+          } else {
+            google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(false, true); })
+              .moveOrResizeCalendarItemFromApp({ id: act.id, listId: act.listId || '@default', itemType: act.itemType || 'event', dateStr: md, toAllDay: !!act.toAllDay, startTime: act.toAllDay ? '' : mst, endTime: act.toAllDay ? '' : met });
+          }
+
+        } else if (t === 'delete_calendar_item' && act.id) {
+          google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(false, true); })
+            .deleteCalendarItemFromApp({ id: act.id, listId: act.listId || '@default', itemType: act.itemType || 'event', dateStr: act.dateStr || '', deleteScope: 'this_only' });
+
+        } else if (t === 'run_transfer' && act.transferKey && typeof runSingleTransfer === 'function') {
+          var trIdx = ((window.realData && window.realData.transferPending) || []).findIndex(function(x) { return x.transferKey === act.transferKey; });
+          if (trIdx !== -1) runSingleTransfer(trIdx);
+
+        } else if (t === 'save_space_setting' && act.spaceName && act.notifyMode) {
+          google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(true, true); })
+            .saveSpaceSetting(act.spaceName, act.notifyMode);
+        }
+      } catch (e) {
+        console.error('AI Dispatch Error:', e);
+      }
+    });
   }
 
   // 3. 起動直後にGASから最新データを確実に取得して「読込中...」を解除する
