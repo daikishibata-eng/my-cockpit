@@ -7280,16 +7280,16 @@
     window.google.script.run = makeRunner(null, null);
   }
 
-  // 2. パターンA：1回タップ待機 ➔「ねえAI」で起動＆「ありがとう／終了」で待機へ戻る ＋ 声＆キー割り込み
+  // 2. 単一マイク制御による安定版（ウェイクワード部分一致・自動再接続・Spaceキー割り込み）
   // mode: 'off' | 'standby' | 'active'
   var aiMode = 'off';
   var recInst = null;
-  var bargeInRec = null;
   var isListening = false;
   var isSpeaking = false;
   var pendingAct = null;
   var failStreak = 0;
-  var recentDialogue = []; // 連続対話メモリ（直近4往復保持）
+  var restartTimer = null;
+  var recentDialogue = [];
 
   function pushDialogue(role, text) {
     if (!text) return;
@@ -7323,53 +7323,26 @@
     }
   }
 
-  // 読み上げ中の声での割り込み監視（エコー対策でストップワードのみ検知）
-  function startBargeInMonitor() {
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR || aiMode === 'off') return;
-    stopBargeInMonitor();
-    try {
-      var r = new SR();
-      r.lang = 'ja-JP';
-      r.interimResults = true;
-      r.continuous = true;
-      bargeInRec = r;
-      r.onresult = function(ev) {
-        if (!isSpeaking) return;
-        for (var i = ev.resultIndex; i < ev.results.length; i++) {
-          var tr = String(ev.results[i][0].transcript || '').replace(/[。、！!？?\s]/g, '');
-          if (/(ストップ|止まって|とまって|わかった|分かりました|わかりました|はい|ちょっと待って|ねえAI|ねえエーアイ)/.test(tr)) {
-            window.interruptSpeechToListen();
-            break;
-          }
-        }
-      };
-      r.onerror = function() {};
-      r.onend = function() {
-        if (isSpeaking && aiMode !== 'off') {
-          setTimeout(startBargeInMonitor, 250);
-        }
-      };
-      r.start();
-    } catch (e) {}
+  function scheduleListen(delayMs) {
+    clearTimeout(restartTimer);
+    if (aiMode === 'off' || isSpeaking) return;
+    restartTimer = setTimeout(function() {
+      if (aiMode !== 'off' && !isSpeaking) startListen();
+    }, delayMs || 350);
   }
 
-  function stopBargeInMonitor() {
-    if (bargeInRec) { try { bargeInRec.abort(); } catch (e) {} bargeInRec = null; }
-  }
-
-  // 割り込み即停止（声またはSpaceキーで発火）
+  // 割り込み即停止（停止ボタン または Spaceキーで発火）
   window.interruptSpeechToListen = function() {
-    stopBargeInMonitor();
+    clearTimeout(restartTimer);
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     isSpeaking = false;
     aiMode = 'active';
     updateBtn();
     setSlim('🎙️ 割り込みました。ご用件をどうぞ...', !!pendingAct);
-    startListen();
+    scheduleListen(150);
   };
 
-  // Spaceキーで読み上げ即割り込み（テキスト入力中以外）
+  // Spaceキーで読み上げ即割り込み（テキスト入力欄にフォーカス中以外）
   document.addEventListener('keydown', function(e) {
     if (e.code === 'Space' && isSpeaking) {
       var a = document.activeElement;
@@ -7380,50 +7353,41 @@
     }
   });
 
-  // 読み上げ速度 1.3倍 ＋ 声での割り込み監視連動
+  // 読み上げ速度 1.3倍（読み上げ中は必ず単一マイクを休止して衝突・エコーを防止）
   function speak(txt, done) {
     if (!txt || !window.speechSynthesis) { if (done) done(); return; }
     try {
-      if (recInst) { try { recInst.abort(); } catch (e) {} }
+      clearTimeout(restartTimer);
+      if (recInst) { try { recInst.abort(); } catch (e) {} recInst = null; }
+      isListening = false;
       window.speechSynthesis.cancel();
+
       var voices = window.speechSynthesis.getVoices();
       var u = new SpeechSynthesisUtterance(String(txt));
       u.lang = 'ja-JP';
-      u.rate = 1.3; // ★ 1.3倍速
+      u.rate = 1.3;
       u.volume = 1.0;
       var jaVoice = voices.find(function(v) { return v.lang && v.lang.indexOf('ja') !== -1; });
       if (jaVoice) u.voice = jaVoice;
 
       isSpeaking = true;
       updateBtn();
-      startBargeInMonitor();
 
-      var fallbackTimer = setTimeout(function() {
-        if (isSpeaking) {
-          stopBargeInMonitor();
-          isSpeaking = false;
-          updateBtn();
-          if (done) done();
-        }
-      }, Math.max(2500, txt.length * 180));
-
-      u.onend = function() {
+      var finished = false;
+      function finishSpeak() {
+        if (finished) return;
+        finished = true;
         clearTimeout(fallbackTimer);
-        stopBargeInMonitor();
         isSpeaking = false;
         updateBtn();
         if (done) done();
-      };
-      u.onerror = function() {
-        clearTimeout(fallbackTimer);
-        stopBargeInMonitor();
-        isSpeaking = false;
-        updateBtn();
-        if (done) done();
-      };
+      }
+
+      var fallbackTimer = setTimeout(finishSpeak, Math.max(2500, txt.length * 180));
+      u.onend = finishSpeak;
+      u.onerror = finishSpeak;
       window.speechSynthesis.speak(u);
     } catch (e) {
-      stopBargeInMonitor();
       isSpeaking = false;
       updateBtn();
       if (done) done();
@@ -7431,18 +7395,18 @@
   }
 
   window.stopAllAiVoiceAndReset = function() {
+    clearTimeout(restartTimer);
     aiMode = 'off';
     isListening = false;
     isSpeaking = false;
     pendingAct = null;
-    stopBargeInMonitor();
-    if (recInst) { try { recInst.abort(); } catch (e) {} }
+    if (recInst) { try { recInst.abort(); } catch (e) {} recInst = null; }
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     updateBtn();
     setSlim('', false);
   };
 
-  // ワンボタン押下：OFF → 待機中（ウェイクワード待ち） → もう一度押すと完全OFF
+  // ワンボタン押下：OFF → 待機中 → もう一度押すと完全OFF（読み上げ中なら割り込み停止）
   window.toggleAiHandsfreeVoice = function() {
     if (isSpeaking) {
       window.interruptSpeechToListen();
@@ -7463,9 +7427,10 @@
   function enterStandbyMode(msg) {
     aiMode = 'standby';
     pendingAct = null;
+    failStreak = 0;
     updateBtn();
     setSlim(msg || '👂 待機中：「ねえAI」で再起動します', false);
-    startListen();
+    scheduleListen(350);
   }
 
   function startListen() {
@@ -7477,13 +7442,13 @@
       return;
     }
     try {
-      if (recInst) { try { recInst.abort(); } catch (e) {} }
+      if (recInst) { try { recInst.abort(); } catch (e) {} recInst = null; }
       var rec = new SR();
       rec.lang = 'ja-JP';
       rec.interimResults = true;
-      rec.continuous = true;
+      rec.continuous = false;
       recInst = rec;
-      var finalTxt = '', timer = null, gotAnyInput = false;
+      var finalTxt = '', latestInterim = '', timer = null, gotAnyInput = false;
 
       rec.onstart = function() {
         isListening = (aiMode === 'active');
@@ -7502,29 +7467,30 @@
           if (ev.results[i].isFinal) finalTxt += tr;
           else interim += tr;
         }
+        latestInterim = interim;
         var pv = (finalTxt + interim).trim();
         if (!pv) return;
 
-        // 待機中（standby）はウェイクワードのみ監視し、検知したら即座にアクティブ化
+        // 待機中（standby）：文の途中でも「ねえAI / コックピット / AIお願い」を検知したら起動
         if (aiMode === 'standby') {
           var normPv = pv.replace(/[。、！!？?\s]/g, '');
-          var wakeMatch = normPv.match(/^(?:ねえAI|ねえエーアイ|ねぇAI|ねえコックピット|コックピット|AIお願い|エーアイお願い|OKAI|ヘイAI)(.*)$/i);
+          var wakeMatch = normPv.match(/(?:ねえAI|ねえエーアイ|ねぇAI|ねえコックピット|コックピット|AIお願い|エーアイお願い|OKAI|ヘイAI)(.*)$/i);
           if (wakeMatch) {
             aiMode = 'active';
             updateBtn();
             var afterWake = (wakeMatch[1] || '').trim();
             if (afterWake.length >= 2) {
-              // 「ねえAI、今日の予定を教えて」と続けて言った場合はそのまま処理へ
               finalTxt = afterWake;
+              latestInterim = '';
               setSlim('🗣️ 「' + afterWake + '」', false);
               clearTimeout(timer);
               timer = setTimeout(function() { try { rec.stop(); } catch (e) {} }, 1000);
             } else {
-              // 「ねえAI」だけ呼んだ場合は返事をしてアクティブ聴取へ
               finalTxt = '';
+              latestInterim = '';
               try { rec.abort(); } catch (e) {}
               setSlim('🤖 はい、ご用件をどうぞ！', false);
-              speak('はい、何でしょうか？', function() { if (aiMode === 'active') startListen(); });
+              speak('はい、何でしょうか？', function() { scheduleListen(200); });
             }
           }
           return;
@@ -7534,7 +7500,7 @@
         setSlim('🗣️ 「' + pv + '」', !!pendingAct);
         clearTimeout(timer);
         timer = setTimeout(function() {
-          finalTxt = (finalTxt || interim).trim();
+          if (!finalTxt && latestInterim) finalTxt = latestInterim;
           try { rec.stop(); } catch (e) {}
         }, 1150);
       };
@@ -7560,26 +7526,29 @@
       rec.onend = function() {
         clearTimeout(timer);
         isListening = false;
+        recInst = null;
         updateBtn();
         if (aiMode === 'off' || isSpeaking) return;
-        var spoken = finalTxt.trim();
+
+        var spoken = (finalTxt || latestInterim).trim();
         if (aiMode === 'active' && spoken) {
           failStreak = 0;
           handleSpoken(spoken);
         } else {
-          if (!gotAnyInput) failStreak++;
-          if (failStreak >= 5 && aiMode === 'active') {
+          if (!gotAnyInput && aiMode === 'active') failStreak++;
+          if (failStreak >= 4 && aiMode === 'active') {
             enterStandbyMode('👂 無音が続いたため待機に戻りました（「ねえAI」で起動）');
             return;
           }
-          setTimeout(startListen, 450);
+          scheduleListen(350);
         }
       };
 
       rec.start();
     } catch (e) {
-      isListening = false; aiMode = 'off'; updateBtn();
-      setSlim('⚠️ 起動エラー: ' + e.message, false);
+      isListening = false;
+      updateBtn();
+      scheduleListen(800);
     }
   }
 
