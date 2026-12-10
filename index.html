@@ -7620,6 +7620,35 @@
     };
   }
 
+  // ★ 発話内容に合わせて0.1秒で自然な相槌を返す（通信待ちの無音をゼロにする）
+  function speakInstantAizuchi(utterance) {
+    if (!window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.cancel();
+      var text = String(utterance || '');
+      var aizuchi = 'はい、確認します。';
+      if (/送|返信|メール|ライン|LINE|チャット|伝え/.test(text)) {
+        aizuchi = 'はい、文面を作ります。';
+      } else if (/予定|スケジュール|カレンダー|会議|ミーティング|ずらし|移動/.test(text)) {
+        aizuchi = 'はい、予定を見ます。';
+      } else if (/タスク|やること|完了|追加/.test(text)) {
+        aizuchi = 'はい、タスクを見ます。';
+      } else if (/調べ|検索|過去|履歴|なんて/.test(text)) {
+        aizuchi = 'はい、履歴を探します。';
+      } else if (/開|タブ|見せて|画面/.test(text)) {
+        aizuchi = 'はい、開きます。';
+      }
+      var voices = window.speechSynthesis.getVoices();
+      var u = new SpeechSynthesisUtterance(aizuchi);
+      u.lang = 'ja-JP';
+      u.rate = 1.4;
+      u.volume = 0.85;
+      var jaVoice = voices.find(function(v) { return v.lang && v.lang.indexOf('ja') !== -1; });
+      if (jaVoice) u.voice = jaVoice;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
   function handleSpoken(utterance) {
     var norm = utterance.replace(/[。、！!？?\s]/g, '');
     if (pendingAct) {
@@ -7636,7 +7665,8 @@
 
     pendingAct = null;
     pushDialogue('user', utterance);
-    setSlim('⏳ 考え中: 「' + utterance + '」', false);
+    speakInstantAizuchi(utterance);
+    setSlim('⏳ 処理中: 「' + utterance + '」', false);
 
     var ctx = buildRichAiContext();
 
