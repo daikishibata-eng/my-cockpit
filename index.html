@@ -7120,7 +7120,7 @@
   }
 </script>
 
-  <!-- 🌐 GitHub Pages ⇔ GAS 外部通信ブリッジ ＆ 統合AIエージェント（PINロック・ウェイクワード・割り込み・全操作対応） -->
+  <!-- 🌐 GitHub Pages ⇔ GAS 外部通信ブリッジ ＆ 統合AIエージェント（ウェイクワード「お願い」・PINロック・全操作対応） -->
 <style>
   .ai-fab-wrap, #aiAssistantDrawer, #aiFloatBtn, #aiVoiceFloatBtn { display: none !important; }
   /* 起動時PINロック画面 */
@@ -7142,7 +7142,7 @@
   }
   .pin-lock-err { color: #dc2626; font-size: 12px; font-weight: 700; min-height: 18px; margin-bottom: 8px; }
 
-  /* AIドック＆スリムバー */
+  /* AIドック＆スリムバー（ボタンは右下の1個だけに統一） */
   .ai-single-dock {
     position: fixed; right: 14px; bottom: 14px; z-index: 9990;
     display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 28px);
@@ -7151,12 +7151,12 @@
     display: none; align-items: center; gap: 8px;
     background: rgba(15, 23, 42, 0.94); color: #f8fafc;
     border: 1.5px solid #818cf8; border-radius: 999px;
-    padding: 7px 12px; font-size: 12px; font-weight: 700;
+    padding: 7px 14px; font-size: 12px; font-weight: 700;
     box-shadow: 0 8px 22px rgba(15, 23, 42, 0.32);
-    max-width: min(580px, calc(100vw - 135px));
+    max-width: min(560px, calc(100vw - 135px));
   }
   .ai-slim-pill.show { display: inline-flex; }
-  .ai-slim-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 360px; }
+  .ai-slim-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 380px; }
   .ai-mini-btn {
     border: none; border-radius: 999px; padding: 4px 10px;
     font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
@@ -7197,7 +7197,7 @@
   </div>
 </div>
 
-<!-- ワンボタン統合AIドック -->
+<!-- ワンボタン統合AIドック（ボタンは右下の1個のみ） -->
 <div class="ai-single-dock">
   <div id="aiSlimPill" class="ai-slim-pill">
     <span id="aiSlimText" class="ai-slim-text">🎙️ お話しください...</span>
@@ -7205,16 +7205,14 @@
       <button type="button" class="ai-mini-btn ai-mini-yes" onclick="confirmPendingAiAction()">はい</button>
       <button type="button" class="ai-mini-btn ai-mini-no" onclick="cancelPendingAiAction()">いいえ</button>
     </span>
-    <button type="button" class="ai-mini-btn ai-mini-no" style="padding:3px 7px;" onclick="interruptSpeechToListen()" title="割り込み・停止">⏹</button>
-    <button type="button" class="ai-mini-btn ai-mini-no" style="padding:3px 7px;" onclick="stopAllAiVoiceAndReset()" title="完全終了">✕</button>
   </div>
-  <button type="button" id="aiOneBtn" class="ai-one-btn" onclick="toggleAiHandsfreeVoice()" title="タップでウェイクワード待機／会話切替">🤖 AI</button>
+  <button type="button" id="aiOneBtn" class="ai-one-btn" onclick="toggleAiHandsfreeVoice()" title="1回タップで「お願い」待機／もう一度タップで終了">🤖 AI</button>
 </div>
 
 <script>
 (function() {
-  // ★ 起動時PINコード（お好みの数字4〜6桁に変更可）
-  var APP_PIN_CODE = '7998';
+  // ★ 起動時PINコード（お好みの数字4〜8桁に変更可）
+  var APP_PIN_CODE = '1234';
   var PIN_SESSION_KEY = 'COCKPIT_PIN_VERIFIED_V1';
 
   var GAS_URL = 'https://script.google.com/macros/s/AKfycbwGjV7akJpoxnkS1RrHEMLNxix_u9Lvse7VeEg8yMKBcKUDOpl4PdvkE04JD5JGCq7BEQ/exec';
@@ -7246,7 +7244,7 @@
     }
   };
 
-  // 1. google.script.run を GAS doPost への fetch に自動変換（PIN解除後のみ通信許可）
+  // 1. google.script.run を GAS doPost への fetch に自動変換
   if (!window.google || !window.google.script || !window.google.script.run) {
     function makeRunner(okFn, errFn) {
       return new Proxy({}, {
@@ -7280,14 +7278,13 @@
     window.google.script.run = makeRunner(null, null);
   }
 
-  // 2. 単一マイク制御による安定版（ウェイクワード部分一致・自動再接続・Spaceキー割り込み）
+  // 2. パターンA：1回タップ待機 ➔「お願い」で起動＆「ありがとう／終了」で待機へ戻る（1.3倍速・Spaceキー割り込み）
   // mode: 'off' | 'standby' | 'active'
   var aiMode = 'off';
   var recInst = null;
   var isListening = false;
   var isSpeaking = false;
   var pendingAct = null;
-  var failStreak = 0;
   var restartTimer = null;
   var recentDialogue = [];
 
@@ -7328,10 +7325,10 @@
     if (aiMode === 'off' || isSpeaking) return;
     restartTimer = setTimeout(function() {
       if (aiMode !== 'off' && !isSpeaking) startListen();
-    }, delayMs || 350);
+    }, delayMs || 250);
   }
 
-  // 割り込み即停止（停止ボタン または Spaceキーで発火）
+  // 割り込み即停止（Spaceキー または 読み上げ中のボタンタップ）
   window.interruptSpeechToListen = function() {
     clearTimeout(restartTimer);
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
@@ -7342,7 +7339,7 @@
     scheduleListen(150);
   };
 
-  // Spaceキーで読み上げ即割り込み（テキスト入力欄にフォーカス中以外）
+  // Spaceキーで読み上げ即割り込み（テキスト入力中以外）
   document.addEventListener('keydown', function(e) {
     if (e.code === 'Space' && isSpeaking) {
       var a = document.activeElement;
@@ -7353,7 +7350,7 @@
     }
   });
 
-  // 読み上げ速度 1.3倍（読み上げ中は必ず単一マイクを休止して衝突・エコーを防止）
+  // 読み上げ速度 1.3倍
   function speak(txt, done) {
     if (!txt || !window.speechSynthesis) { if (done) done(); return; }
     try {
@@ -7406,7 +7403,7 @@
     setSlim('', false);
   };
 
-  // ワンボタン押下：OFF → 待機中 → もう一度押すと完全OFF（読み上げ中なら割り込み停止）
+  // ワンボタン押下：OFF → 待機中（「お願い」待ち） → もう一度押すと完全OFF（読み上げ中なら割り込み停止）
   window.toggleAiHandsfreeVoice = function() {
     if (isSpeaking) {
       window.interruptSpeechToListen();
@@ -7418,19 +7415,17 @@
     }
     aiMode = 'standby';
     pendingAct = null;
-    failStreak = 0;
     updateBtn();
-    setSlim('👂 待機中：「ねえAI」と呼びかけると起動します', false);
+    setSlim('👂 待機中：「お願い」と呼びかけると起動します', false);
     startListen();
   };
 
   function enterStandbyMode(msg) {
     aiMode = 'standby';
     pendingAct = null;
-    failStreak = 0;
     updateBtn();
-    setSlim(msg || '👂 待機中：「ねえAI」で再起動します', false);
-    scheduleListen(350);
+    setSlim(msg || '👂 待機中：「お願い」と呼びかけると起動します', false);
+    scheduleListen(250);
   }
 
   function startListen() {
@@ -7446,21 +7441,21 @@
       var rec = new SR();
       rec.lang = 'ja-JP';
       rec.interimResults = true;
-      rec.continuous = false;
+      rec.continuous = true; // ★ 途切れず常時聞き取る（停止時に自動再起動）
       recInst = rec;
-      var finalTxt = '', latestInterim = '', timer = null, gotAnyInput = false;
+      var finalTxt = '', latestInterim = '', timer = null;
 
       rec.onstart = function() {
         isListening = (aiMode === 'active');
         updateBtn();
         if (aiMode === 'active') {
           setSlim(pendingAct ? '🎙️ 「はい」または「いいえ」とお答えください' : '🎙️ 聞き取り中... お話しください', !!pendingAct);
+        } else if (aiMode === 'standby') {
+          setSlim('👂 待機中：「お願い」と呼びかけると起動します', false);
         }
       };
 
       rec.onresult = function(ev) {
-        gotAnyInput = true;
-        failStreak = 0;
         var interim = '';
         for (var i = ev.resultIndex; i < ev.results.length; i++) {
           var tr = ev.results[i][0].transcript;
@@ -7471,26 +7466,28 @@
         var pv = (finalTxt + interim).trim();
         if (!pv) return;
 
-        // 待機中（standby）：文の途中でも「ねえAI / コックピット / AIお願い」を検知したら起動
+        // 待機中（standby）：「お願い」が含まれたら即座にアクティブ化！
         if (aiMode === 'standby') {
           var normPv = pv.replace(/[。、！!？?\s]/g, '');
-          var wakeMatch = normPv.match(/(?:ねえAI|ねえエーアイ|ねぇAI|ねえコックピット|コックピット|AIお願い|エーアイお願い|OKAI|ヘイAI)(.*)$/i);
+          var wakeMatch = normPv.match(/(?:お願いします|お願い|おねがいします|おねがい|ねえAI|コックピット)(.*)$/i);
           if (wakeMatch) {
             aiMode = 'active';
             updateBtn();
             var afterWake = (wakeMatch[1] || '').trim();
             if (afterWake.length >= 2) {
+              // 「お願い、今日の予定を教えて」と続けて言った場合はそのまま処理へ
               finalTxt = afterWake;
               latestInterim = '';
               setSlim('🗣️ 「' + afterWake + '」', false);
               clearTimeout(timer);
-              timer = setTimeout(function() { try { rec.stop(); } catch (e) {} }, 1000);
+              timer = setTimeout(function() { try { rec.stop(); } catch (e) {} }, 900);
             } else {
+              // 「お願い」だけ呼んだ場合は返事をしてアクティブ聴取へ
               finalTxt = '';
               latestInterim = '';
               try { rec.abort(); } catch (e) {}
               setSlim('🤖 はい、ご用件をどうぞ！', false);
-              speak('はい、何でしょうか？', function() { scheduleListen(200); });
+              speak('はい、何でしょうか？', function() { scheduleListen(150); });
             }
           }
           return;
@@ -7502,13 +7499,13 @@
         timer = setTimeout(function() {
           if (!finalTxt && latestInterim) finalTxt = latestInterim;
           try { rec.stop(); } catch (e) {}
-        }, 1150);
+        }, 1100);
       };
 
       rec.onerror = function(ev) {
+        if (ev.error === 'aborted' || ev.error === 'no-speech') return;
         isListening = false;
         updateBtn();
-        if (ev.error === 'aborted') return;
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
           setSlim('⚠️ マイク許可が必要です（URL左の🔒からマイクを許可）', false);
           aiMode = 'off'; updateBtn();
@@ -7519,8 +7516,6 @@
           aiMode = 'off'; updateBtn();
           return;
         }
-        if (ev.error === 'no-speech') return;
-        if (aiMode === 'active') setSlim('⚠️ 音声エラー: ' + ev.error, false);
       };
 
       rec.onend = function() {
@@ -7532,15 +7527,10 @@
 
         var spoken = (finalTxt || latestInterim).trim();
         if (aiMode === 'active' && spoken) {
-          failStreak = 0;
           handleSpoken(spoken);
         } else {
-          if (!gotAnyInput && aiMode === 'active') failStreak++;
-          if (failStreak >= 4 && aiMode === 'active') {
-            enterStandbyMode('👂 無音が続いたため待機に戻りました（「ねえAI」で起動）');
-            return;
-          }
-          scheduleListen(350);
+          // 無音で途切れても勝手に警告を出さず、現在のモードのまま静かに再接続する
+          scheduleListen(200);
         }
       };
 
@@ -7548,7 +7538,7 @@
     } catch (e) {
       isListening = false;
       updateBtn();
-      scheduleListen(800);
+      scheduleListen(500);
     }
   }
 
@@ -7557,7 +7547,6 @@
     var d = window.realData || {};
     var todayStr = typeof getTodayStrClient === 'function' ? getTodayStrClient() : '';
 
-    // 1. カレンダー全予定（日付横断で全件＋Meet URL抽出）
     var eventsList = [];
     var byDate = (d.calendarBundle && d.calendarBundle.itemsByDate) || {};
     Object.keys(byDate).sort().forEach(function(ds) {
@@ -7570,7 +7559,6 @@
       });
     });
 
-    // 2. Googleチャット全スペースの過去履歴（キャッシュ＋contextHistory統合）
     var chatHistories = [];
     var seenSpaces = {};
     (d.chats || []).forEach(function(c) {
@@ -7586,7 +7574,6 @@
       });
     });
 
-    // 3. 公式LINE全トークルームの過去履歴
     var lineHistories = (d.lineRooms || []).slice(0, 20).map(function(rm) {
       return {
         userId: rm.userId,
@@ -7597,7 +7584,6 @@
       };
     });
 
-    // 4. 登録済み外部リンク集
     var linksList = [];
     try {
       linksList = JSON.parse((d.config && d.config.CUSTOM_LINKS_JSON) || '[]');
@@ -7640,10 +7626,10 @@
       if (/^(はい|うん|お願い|お願いします|実行|実行して|送って|送信|オッケー|OK|ok|いいよ|よろしく)$/.test(norm)) { window.confirmPendingAiAction(); return; }
       if (/^(いいえ|いや|やめて|中止|キャンセル|だめ|ダメ|違う|ストップ)$/.test(norm)) { window.cancelPendingAiAction(); return; }
     }
-    // 終了ワード：完全オフではなく「待機モード（ウェイクワード待ち）」へ戻す
+    // 終了ワード：待機モード（「お願い」待ち）へ戻る
     if (/^(終了|おわり|終わり|バイバイ|ありがとう|ありがとうございました|またね|もう大丈夫|一旦切るね)$/.test(norm)) {
-      speak('はい、待機モードに戻ります。また「ねえAI」でお呼びください。', function() {
-        enterStandbyMode('👂 待機中：「ねえAI」と呼びかけると起動します');
+      speak('はい、待機モードに戻ります。また「お願い」でお呼びください。', function() {
+        enterStandbyMode('👂 待機中：「お願い」と呼びかけると起動します');
       });
       return;
     }
@@ -7659,7 +7645,7 @@
         if (!res || res.ok === false) {
           var err = (res && res.speech) || '応答を取得できませんでした。';
           setSlim('⚠️ ' + err, false);
-          speak(err, function() { if (aiMode === 'active') startListen(); });
+          speak(err, function() { if (aiMode === 'active') scheduleListen(200); });
           return;
         }
         var actList = Array.isArray(res.actions) ? res.actions : (res.action ? [res.action] : []);
@@ -7668,7 +7654,7 @@
           var cs = res.confirmSpeech || res.speech || '実行してよろしいですか？';
           pushDialogue('assistant', cs);
           setSlim('❓ ' + cs, true);
-          speak(cs + '。よろしければ「はい」とお答えください。', function() { if (aiMode === 'active') startListen(); });
+          speak(cs + '。よろしければ「はい」とお答えください。', function() { if (aiMode === 'active') scheduleListen(200); });
           return;
         }
         if (actList.length > 0) {
@@ -7677,12 +7663,12 @@
         var sp = res.speech || '了解しました。';
         pushDialogue('assistant', sp);
         setSlim('🔊 ' + sp, false);
-        speak(sp, function() { if (aiMode === 'active') startListen(); });
+        speak(sp, function() { if (aiMode === 'active') scheduleListen(200); });
       })
       .withFailureHandler(function(err) {
         var msg = (err && err.message) ? err.message : String(err || '不明なエラー');
         setSlim('⚠️ GASエラー: ' + msg, false);
-        speak('エラーが発生しました。' + msg, function() { if (aiMode === 'active') startListen(); });
+        speak('エラーが発生しました。' + msg, function() { if (aiMode === 'active') scheduleListen(200); });
       })
       .processAiAgentCommand(utterance, ctx);
   }
@@ -7692,16 +7678,16 @@
     if (!acts) return;
     dispatchAiActions(Array.isArray(acts) ? acts : [acts]);
     setSlim('✅ 実行しました', false);
-    speak('はい、実行しました。ほかにご用件はありますか？', function() { if (aiMode === 'active') startListen(); });
+    speak('はい、実行しました。ほかにご用件はありますか？', function() { if (aiMode === 'active') scheduleListen(200); });
   };
 
   window.cancelPendingAiAction = function() {
     pendingAct = null;
     setSlim('🚫 キャンセルしました', false);
-    speak('かしこまりました、キャンセルしました。', function() { if (aiMode === 'active') startListen(); });
+    speak('かしこまりました、キャンセルしました。', function() { if (aiMode === 'active') scheduleListen(200); });
   };
 
-  // 全操作対応・汎用ディスパッチャー（Meet参加・外部リンク・Webhook・カレンダー・履歴操作含む）
+  // 全操作対応・汎用ディスパッチャー
   function dispatchAiActions(actions) {
     if (!Array.isArray(actions)) return;
 
