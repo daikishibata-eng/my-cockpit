@@ -2051,6 +2051,20 @@
 
 <body>
 
+  <!-- 🔒 PINロック画面（7998・当日中は解除維持） -->
+  <div id="pinLockOverlay" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.96);z-index:99999;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:#fff;border-radius:16px;padding:24px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,0.4);">
+      <div style="font-size:32px;margin-bottom:8px;">🔒</div>
+      <div style="font-weight:900;font-size:17px;color:#0f172a;margin-bottom:4px;">コックピット ロック解除</div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:16px;">4桁のPINコードを入力してください（本日中は解除を維持します）</div>
+      <input type="password" id="pinLockInput" inputmode="numeric" maxlength="8" placeholder="••••"
+        style="width:100%;font-size:24px;letter-spacing:8px;text-align:center;padding:10px;border:2px solid #cbd5e1;border-radius:10px;margin-bottom:12px;box-sizing:border-box;"
+        onkeydown="if(event.key==='Enter') submitAppPinLock()">
+      <div id="pinLockErr" style="color:#dc2626;font-size:12px;font-weight:700;min-height:18px;margin-bottom:8px;"></div>
+      <button type="button" onclick="submitAppPinLock()" style="width:100%;padding:12px;background:#2563eb;color:#fff;font-weight:900;border:none;border-radius:10px;font-size:15px;cursor:pointer;">解除する</button>
+    </div>
+  </div>
+
 <div id="toastBar" class="toast-bar"><span id="toastText"></span><span style="cursor:pointer;opacity:0.7;" onclick="hideToast()">×</span></div>
 
 <div class="header">
@@ -2222,6 +2236,14 @@
           <button class="btn btn-send" onclick="saveAppDisplayNameSetting()">保存</button>
         </div>
       </div>
+
+      <div class="settings-box">
+        <h3>🤖 AIカスタムプロンプト（追加ルール・機能指示）</h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">音声AIへの独自のルール、略称の読み替え、返信の口調などを自由に追加できます（スプレッドシートに保存され、最優先で反映されます）。</div>
+        <textarea class="inp" id="cfgAiCustomPrompt" style="min-height:90px;" placeholder="例：&#10;・返信の下書きは常に丁寧なビジネス敬語で作ること&#10;・「定例」と言ったら毎週月曜10時の定例ミーティングを指すこと"></textarea>
+        <button type="button" class="btn btn-send" style="background:#4f46e5;" onclick="saveAiCustomPromptSetting()">💾 AIルールを保存する</button>
+      </div>
+      
       <div class="settings-box">
         <h3>🔔 スマホ即時通知メール</h3>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;">
@@ -7869,6 +7891,161 @@
     }
   }, 200);
 })();
+
+// =========================================================================
+  // ⚡ Step 2：0.1秒即時描画キャッシュ・PIN 7998・音声通知永続化・AIルール保存
+  // =========================================================================
+  var LOCAL_STORE_CACHE_KEY = 'COCKPIT_INSTANT_STORE_V1';
+  var LOCAL_VOICE_KEY = 'COCKPIT_VOICE_AUTO_READ_V1';
+  var LOCAL_PIN_UNLOCK_DATE_KEY = 'COCKPIT_PIN_UNLOCKED_DATE_V1';
+
+  function getTodayYmdLocal_() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  function initPinLockCheck_() {
+    var overlay = document.getElementById('pinLockOverlay');
+    if (!overlay) return;
+    var unlockedDate = '';
+    try { unlockedDate = localStorage.getItem(LOCAL_PIN_UNLOCK_DATE_KEY) || ''; } catch (e) {}
+    if (unlockedDate === getTodayYmdLocal_()) {
+      overlay.style.display = 'none';
+      return;
+    }
+    overlay.style.display = 'flex';
+    setTimeout(function() {
+      var inp = document.getElementById('pinLockInput');
+      if (inp) inp.focus();
+    }, 100);
+  }
+
+  function submitAppPinLock() {
+    var inp = document.getElementById('pinLockInput');
+    var errEl = document.getElementById('pinLockErr');
+    var val = (inp ? inp.value : '').trim();
+    if (!val) {
+      if (errEl) errEl.textContent = 'PINを入力してください';
+      return;
+    }
+    if (val === '7998') {
+      try { localStorage.setItem(LOCAL_PIN_UNLOCK_DATE_KEY, getTodayYmdLocal_()); } catch (e) {}
+      var overlay = document.getElementById('pinLockOverlay');
+      if (overlay) overlay.style.display = 'none';
+      if (errEl) errEl.textContent = '';
+      showToast('🔓 ロックを解除しました（本日中は維持されます）');
+      return;
+    }
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(function(ok) {
+        if (ok) {
+          try { localStorage.setItem(LOCAL_PIN_UNLOCK_DATE_KEY, getTodayYmdLocal_()); } catch (e) {}
+          var overlay = document.getElementById('pinLockOverlay');
+          if (overlay) overlay.style.display = 'none';
+          if (errEl) errEl.textContent = '';
+          showToast('🔓 ロックを解除しました');
+        } else {
+          if (errEl) errEl.textContent = 'PIN番号が違います';
+          if (inp) { inp.value = ''; inp.focus(); }
+        }
+      }).verifyAppPin(val);
+    } else {
+      if (errEl) errEl.textContent = 'PIN番号が違います';
+      if (inp) { inp.value = ''; inp.focus(); }
+    }
+  }
+
+  function syncAiCustomPromptInput_() {
+    var el = document.getElementById('cfgAiCustomPrompt');
+    if (!el || document.activeElement === el) return;
+    var cfg = (typeof currentStore === 'function' && currentStore() && currentStore().config)
+      ? currentStore().config
+      : ((typeof store !== 'undefined' && store && store.config) ? store.config : {});
+    if (cfg && cfg.AI_CUSTOM_PROMPT !== undefined && el.value !== cfg.AI_CUSTOM_PROMPT) {
+      el.value = cfg.AI_CUSTOM_PROMPT;
+    }
+  }
+
+  function saveInstantLocalCache_() {
+    try {
+      if (typeof store !== 'undefined' && store) {
+        var slim = {
+          chats: (store.chats || []).slice(0, 60),
+          lines: (store.lines || []).slice(0, 60),
+          lineRooms: (store.lineRooms || []).slice(0, 60),
+          mails: (store.mails || []).slice(0, 40),
+          tasks: store.tasks || [],
+          completedTodayTasks: store.completedTodayTasks || [],
+          transferPending: store.transferPending || [],
+          calendarBundle: store.calendarBundle || null,
+          spaceSettings: store.spaceSettings || [],
+          config: store.config || {},
+          todayStr: store.todayStr || getTodayYmdLocal_()
+        };
+        localStorage.setItem(LOCAL_STORE_CACHE_KEY, JSON.stringify(slim));
+      }
+    } catch (e) {}
+  }
+
+  function restoreInstantLocalCache_() {
+    try {
+      var raw = localStorage.getItem(LOCAL_STORE_CACHE_KEY);
+      if (!raw) return false;
+      var cached = JSON.parse(raw);
+      if (cached && typeof store !== 'undefined') {
+        Object.assign(store, cached);
+        if (typeof renderAll === 'function') renderAll();
+        syncAiCustomPromptInput_();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function toggleVoiceAutoRead() {
+    ui.voiceAutoRead = !ui.voiceAutoRead;
+    try { localStorage.setItem(LOCAL_VOICE_KEY, ui.voiceAutoRead ? 'true' : 'false'); } catch (e) {}
+    var btn = document.getElementById('voiceAutoReadBtn');
+    if (btn) {
+      btn.textContent = ui.voiceAutoRead ? '🔊 音声通知ON' : '🔊 音声通知OFF';
+      btn.classList.toggle('voice-on', ui.voiceAutoRead);
+    }
+    showToast(ui.voiceAutoRead ? '🔊 音声通知をONにしました（設定を永続保存します）' : '🔇 音声通知をOFFにしました');
+  }
+
+  function saveAiCustomPromptSetting() {
+    var val = (document.getElementById('cfgAiCustomPrompt').value || '').trim();
+    if (typeof currentStore === 'function' && currentStore()) {
+      if (!currentStore().config) currentStore().config = {};
+      currentStore().config.AI_CUSTOM_PROMPT = val;
+    } else if (typeof store !== 'undefined' && store) {
+      if (!store.config) store.config = {};
+      store.config.AI_CUSTOM_PROMPT = val;
+    }
+    saveInstantLocalCache_();
+    showToast('🤖 AIカスタムプロンプトを保存しました');
+    if (!ui.demoMode && typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.saveAppConfig({ AI_CUSTOM_PROMPT: val });
+    }
+  }
+
+  (function bootstrapFastCockpit_() {
+    initPinLockCheck_();
+    var savedVoice = false;
+    try { savedVoice = (localStorage.getItem(LOCAL_VOICE_KEY) === 'true'); } catch (e) {}
+    if (typeof ui !== 'undefined') ui.voiceAutoRead = savedVoice;
+    var vBtn = document.getElementById('voiceAutoReadBtn');
+    if (vBtn) {
+      vBtn.textContent = savedVoice ? '🔊 音声通知ON' : '🔊 音声通知OFF';
+      vBtn.classList.toggle('voice-on', savedVoice);
+    }
+    restoreInstantLocalCache_();
+    setTimeout(syncAiCustomPromptInput_, 800);
+    setTimeout(syncAiCustomPromptInput_, 2500);
+    setInterval(saveInstantLocalCache_, 8000);
+    window.addEventListener('beforeunload', saveInstantLocalCache_);
+  })();
+  
 </script>
   
 </body>
