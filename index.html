@@ -7412,7 +7412,7 @@
         clearTimeout(fallbackTimer);
         isSpeaking = false;
         updateBtn();
-        if (done) done();
+        if (done) setTimeout(done, 450);
       }
 
       var fallbackTimer = setTimeout(finishSpeak, Math.max(2000, txt.length * 170));
@@ -7542,20 +7542,25 @@
         var fullUtterance = (activeBufferText ? (activeBufferText + ' ' + currentChunk) : currentChunk).trim();
         var normFull = fullUtterance.replace(/[。、！!？?\s]/g, '');
 
-        // 2-a. 確認待ち中（「はい」/「いいえ」）は「以上」なしでも即判定
+        // 2-a. 確認待ち中（「はい」/「いいえ」）は部分一致でも即実行！（AIに再送してループするのを完全に防止）
         if (pendingAct) {
-          if (/^(はい|うん|お願い|お願いします|実行|実行して|送って|送信|オッケー|OK|ok|いいよ|よろしく)$/.test(normFull)) {
+          var cleanReply = normFull.replace(/(?:以上です|以上|いじょうです|いじょう)$/g, '');
+          if (/(?:はい|うん|お願い|実行|送って|送信|オッケー|OK|ok|いいよ|よろしく|大丈夫|進めて|やって)/i.test(cleanReply)) {
             activeBufferText = '';
+            sessionFinal = '';
             try { rec.abort(); } catch (e) {}
             window.confirmPendingAiAction();
             return;
           }
-          if (/^(いいえ|いや|やめて|中止|キャンセル|だめ|ダメ|違う|ストップ)$/.test(normFull)) {
+          if (/(?:いいえ|いや|やめて|中止|キャンセル|だめ|ダメ|違う|ストップ|取り消し)/i.test(cleanReply)) {
             activeBufferText = '';
+            sessionFinal = '';
             try { rec.abort(); } catch (e) {}
             window.cancelPendingAiAction();
             return;
           }
+          setSlim('❓ 「はい」または「いいえ」でお答えください', true);
+          return;
         }
 
         // 2-b. 「終了」ワードが含まれたら即座に待機モードへ戻る
