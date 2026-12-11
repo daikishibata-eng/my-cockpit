@@ -7291,7 +7291,7 @@
     window.google.script.run = makeRunner(null, null);
   }
 
-  // 2. パターンA：1回タップ待機 ➔「お願い」で起動＆「ありがとう／終了」で待機へ戻る（1.3倍速・Spaceキー割り込み）
+  // 2. 音声対話制御：「お願い」で起動 ➔ 「以上」まで途切れず聴取 ➔ 返答後も連続会話 ➔ 「終了」で待機モードへ
   // mode: 'off' | 'standby' | 'active'
   var aiMode = 'off';
   var recInst = null;
@@ -7300,6 +7300,7 @@
   var pendingAct = null;
   var restartTimer = null;
   var recentDialogue = [];
+  var activeBufferText = ''; // 「以上」が言われるまで発話を蓄積するバッファ
 
   function pushDialogue(role, text) {
     if (!text) return;
@@ -7333,12 +7334,22 @@
     }
   }
 
+  function warmUpSpeechEngine_() {
+    if (!window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.getVoices();
+      var u = new SpeechSynthesisUtterance('');
+      u.volume = 0;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
   function scheduleListen(delayMs) {
     clearTimeout(restartTimer);
     if (aiMode === 'off' || isSpeaking) return;
     restartTimer = setTimeout(function() {
       if (aiMode !== 'off' && !isSpeaking) startListen();
-    }, delayMs || 250);
+    }, delayMs || 150);
   }
 
   // 割り込み即停止（Spaceキー または 読み上げ中のボタンタップ）
@@ -7347,12 +7358,12 @@
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     isSpeaking = false;
     aiMode = 'active';
+    activeBufferText = '';
     updateBtn();
-    setSlim('🎙️ 割り込みました。ご用件をどうぞ...', !!pendingAct);
-    scheduleListen(150);
+    setSlim('🎙️ 割り込みました。ご用件をどうぞ（最後に「以上」と言ってください）', !!pendingAct);
+    scheduleListen(100);
   };
 
-  // Spaceキーで読み上げ即割り込み（テキスト入力中以外）
   document.addEventListener('keydown', function(e) {
     if (e.code === 'Space' && isSpeaking) {
       var a = document.activeElement;
@@ -7363,7 +7374,6 @@
     }
   });
 
-  // 読み上げ速度 1.3倍
   function speak(txt, done) {
     if (!txt || !window.speechSynthesis) { if (done) done(); return; }
     try {
@@ -7393,7 +7403,7 @@
         if (done) done();
       }
 
-      var fallbackTimer = setTimeout(finishSpeak, Math.max(2500, txt.length * 180));
+      var fallbackTimer = setTimeout(finishSpeak, Math.max(2000, txt.length * 170));
       u.onend = finishSpeak;
       u.onerror = finishSpeak;
       window.speechSynthesis.speak(u);
@@ -7410,13 +7420,13 @@
     isListening = false;
     isSpeaking = false;
     pendingAct = null;
+    activeBufferText = '';
     if (recInst) { try { recInst.abort(); } catch (e) {} recInst = null; }
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     updateBtn();
     setSlim('', false);
   };
 
-  // ワンボタン押下：OFF → 待機中（「お願い」待ち） → もう一度押すと完全OFF（読み上げ中なら割り込み停止）
   window.toggleAiHandsfreeVoice = function() {
     if (isSpeaking) {
       window.interruptSpeechToListen();
@@ -7426,8 +7436,10 @@
       window.stopAllAiVoiceAndReset();
       return;
     }
+    warmUpSpeechEngine_();
     aiMode = 'standby';
     pendingAct = null;
+    activeBufferText = '';
     updateBtn();
     setSlim('👂 待機中：「お願い」と呼びかけると起動します', false);
     startListen();
@@ -7436,9 +7448,10 @@
   function enterStandbyMode(msg) {
     aiMode = 'standby';
     pendingAct = null;
+    activeBufferText = '';
     updateBtn();
     setSlim(msg || '👂 待機中：「お願い」と呼びかけると起動します', false);
-    scheduleListen(250);
+    scheduleListen(150);
   }
 
   function startListen() {
@@ -7454,15 +7467,20 @@
       var rec = new SR();
       rec.lang = 'ja-JP';
       rec.interimResults = true;
-      rec.continuous = true; // ★ 途切れず常時聞き取る（停止時に自動再起動）
+      rec.continuous = true;
       recInst = rec;
-      var finalTxt = '', latestInterim = '', timer = null;
+      var sessionFinal = '';
 
       rec.onstart = function() {
         isListening = (aiMode === 'active');
         updateBtn();
         if (aiMode === 'active') {
-          setSlim(pendingAct ? '🎙️ 「はい」または「いいえ」とお答えください' : '🎙️ 聞き取り中... お話しください', !!pendingAct);
+          if (pendingAct) {
+            setSlim('🎙️ 「はい」または「いいえ」とお答えください', true);
+          } else {
+            var dispBuf = activeBufferText ? ('「' + activeBufferText + ' ...」') : 'お話しください（最後に「以上」と言ってください）';
+            setSlim('🎙️ 聴取中: ' + dispBuf, false);
+          }
         } else if (aiMode === 'standby') {
           setSlim('👂 待機中：「お願い」と呼びかけると起動します', false);
         }
@@ -7472,47 +7490,88 @@
         var interim = '';
         for (var i = ev.resultIndex; i < ev.results.length; i++) {
           var tr = ev.results[i][0].transcript;
-          if (ev.results[i].isFinal) finalTxt += tr;
+          if (ev.results[i].isFinal) sessionFinal += tr;
           else interim += tr;
         }
-        latestInterim = interim;
-        var pv = (finalTxt + interim).trim();
-        if (!pv) return;
+        var currentChunk = (sessionFinal + interim).trim();
+        if (!currentChunk) return;
 
-        // 待機中（standby）：「お願い」が含まれたら即座にアクティブ化！
+        // 1. 待機中（standby）：途中結果の時点で「お願い」を検知したら即座に反応！
         if (aiMode === 'standby') {
-          var normPv = pv.replace(/[。、！!？?\s]/g, '');
+          var normPv = currentChunk.replace(/[。、！!？?\s]/g, '');
           var wakeMatch = normPv.match(/(?:お願いします|お願い|おねがいします|おねがい|ねえAI|コックピット)(.*)$/i);
           if (wakeMatch) {
             aiMode = 'active';
+            activeBufferText = '';
             updateBtn();
             var afterWake = (wakeMatch[1] || '').trim();
-            if (afterWake.length >= 2) {
-              // 「お願い、今日の予定を教えて」と続けて言った場合はそのまま処理へ
-              finalTxt = afterWake;
-              latestInterim = '';
-              setSlim('🗣️ 「' + afterWake + '」', false);
-              clearTimeout(timer);
-              timer = setTimeout(function() { try { rec.stop(); } catch (e) {} }, 900);
-            } else {
-              // 「お願い」だけ呼んだ場合は返事をしてアクティブ聴取へ
-              finalTxt = '';
-              latestInterim = '';
+            // 「お願い、〇〇して以上」まで一気に言った場合
+            var endInWake = afterWake.match(/^(.*?)(?:以上です|以上|いじょうです|いじょう)[。、！!？?\s]*$/);
+            if (endInWake && endInWake[1].trim()) {
+              var cmd0 = endInWake[1].trim();
               try { rec.abort(); } catch (e) {}
-              setSlim('🤖 はい、ご用件をどうぞ！', false);
-              speak('はい、何でしょうか？', function() { scheduleListen(150); });
+              handleSpoken(cmd0);
+              return;
+            }
+            if (afterWake.length >= 2) {
+              activeBufferText = afterWake;
+              sessionFinal = '';
+              setSlim('🎙️ 聴取中: 「' + activeBufferText + ' ...」（最後に「以上」）', false);
+            } else {
+              try { rec.abort(); } catch (e) {}
+              setSlim('🤖 はい、何でしょうか？（最後に「以上」と言ってください）', false);
+              speak('はい、何でしょうか？', function() { scheduleListen(100); });
             }
           }
           return;
         }
 
-        // アクティブ会話中（active）
-        setSlim('🗣️ 「' + pv + '」', !!pendingAct);
-        clearTimeout(timer);
-        timer = setTimeout(function() {
-          if (!finalTxt && latestInterim) finalTxt = latestInterim;
-          try { rec.stop(); } catch (e) {}
-        }, 1100);
+        // 2. アクティブ会話中（active）
+        var fullUtterance = (activeBufferText ? (activeBufferText + ' ' + currentChunk) : currentChunk).trim();
+        var normFull = fullUtterance.replace(/[。、！!？?\s]/g, '');
+
+        // 2-a. 確認待ち中（「はい」/「いいえ」）は「以上」なしでも即判定
+        if (pendingAct) {
+          if (/^(はい|うん|お願い|お願いします|実行|実行して|送って|送信|オッケー|OK|ok|いいよ|よろしく)$/.test(normFull)) {
+            activeBufferText = '';
+            try { rec.abort(); } catch (e) {}
+            window.confirmPendingAiAction();
+            return;
+          }
+          if (/^(いいえ|いや|やめて|中止|キャンセル|だめ|ダメ|違う|ストップ)$/.test(normFull)) {
+            activeBufferText = '';
+            try { rec.abort(); } catch (e) {}
+            window.cancelPendingAiAction();
+            return;
+          }
+        }
+
+        // 2-b. 「終了」ワードが含まれたら即座に待機モードへ戻る
+        if (/(?:終了します|終了|おわり|終わり|バイバイ|ありがとう|ありがとうございました|またね|もう大丈夫|一旦切るね)[。、！!？?\s]*$/.test(normFull)) {
+          activeBufferText = '';
+          try { rec.abort(); } catch (e) {}
+          speak('はい、待機モードに戻ります。また「お願い」でお呼びください。', function() {
+            enterStandbyMode('👂 待機中：「お願い」と呼びかけると起動します');
+          });
+          return;
+        }
+
+        // 2-c. 「以上」が含まれたら確定してAIへ送信！
+        var endMatch = fullUtterance.match(/^(.*?)(?:以上です|以上|いじょうです|いじょう)[。、！!？?\s]*$/);
+        if (endMatch) {
+          var finalCommand = (endMatch[1] || '').trim();
+          activeBufferText = '';
+          try { rec.abort(); } catch (e) {}
+          if (finalCommand) {
+            handleSpoken(finalCommand);
+          } else {
+            scheduleListen(100);
+          }
+          return;
+        }
+
+        // 2-d. 「以上」がまだ言われていない場合は画面に表示しつつ聴取を継続（絶対に勝手に送信しない）
+        setSlim('🎙️ 聴取中: 「' + fullUtterance + ' ...」（最後に「以上」）', !!pendingAct);
       };
 
       rec.onerror = function(ev) {
@@ -7532,26 +7591,24 @@
       };
 
       rec.onend = function() {
-        clearTimeout(timer);
         isListening = false;
         recInst = null;
         updateBtn();
         if (aiMode === 'off' || isSpeaking) return;
 
-        var spoken = (finalTxt || latestInterim).trim();
-        if (aiMode === 'active' && spoken) {
-          handleSpoken(spoken);
-        } else {
-          // 無音で途切れても勝手に警告を出さず、現在のモードのまま静かに再接続する
-          scheduleListen(200);
+        // ブラウザの無音タイムアウトで認識が一旦切れた場合、確定済みテキストをバッファに保持したまま即座に再接続！
+        if (aiMode === 'active' && sessionFinal.trim()) {
+          activeBufferText = (activeBufferText ? (activeBufferText + ' ' + sessionFinal.trim()) : sessionFinal.trim()).trim();
+          setSlim('🎙️ 聴取継続中: 「' + activeBufferText + ' ...」（最後に「以上」）', !!pendingAct);
         }
+        scheduleListen(100);
       };
 
       rec.start();
     } catch (e) {
       isListening = false;
       updateBtn();
-      scheduleListen(500);
+      scheduleListen(300);
     }
   }
 
