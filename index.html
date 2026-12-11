@@ -7893,6 +7893,7 @@
 })();
 
 // =========================================================================
+  // =========================================================================
   // ⚡ Step 2：0.1秒即時描画キャッシュ・PIN 7998・音声通知永続化・AIルール保存
   // =========================================================================
   var LOCAL_STORE_CACHE_KEY = 'COCKPIT_INSTANT_STORE_V1';
@@ -7904,13 +7905,24 @@
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
   }
 
+  function removeLegacyLockOverlays_() {
+    // 元のコード内に古いロック画面が残っていた場合は非表示にする
+    var oldIds = ['appLockOverlay', 'lockOverlay', 'pinOverlay', 'passcodeOverlay'];
+    oldIds.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+  }
+
   function initPinLockCheck_() {
+    removeLegacyLockOverlays_();
     var overlay = document.getElementById('pinLockOverlay');
     if (!overlay) return;
     var unlockedDate = '';
     try { unlockedDate = localStorage.getItem(LOCAL_PIN_UNLOCK_DATE_KEY) || ''; } catch (e) {}
     if (unlockedDate === getTodayYmdLocal_()) {
       overlay.style.display = 'none';
+      if (typeof syncLatest === 'function') setTimeout(function() { syncLatest(false, false); }, 150);
       return;
     }
     overlay.style.display = 'flex';
@@ -7920,7 +7932,18 @@
     }, 100);
   }
 
-  function submitAppPinLock() {
+  function finishPinUnlockSuccess_() {
+    try { localStorage.setItem(LOCAL_PIN_UNLOCK_DATE_KEY, getTodayYmdLocal_()); } catch (e) {}
+    removeLegacyLockOverlays_();
+    var overlay = document.getElementById('pinLockOverlay');
+    if (overlay) overlay.style.display = 'none';
+    var errEl = document.getElementById('pinLockErr');
+    if (errEl) errEl.textContent = '';
+    if (typeof showToast === 'function') showToast('🔓 ロックを解除しました（本日中は維持されます）');
+    if (typeof syncLatest === 'function') syncLatest(false, false);
+  }
+
+  window.submitAppPinLock = function() {
     var inp = document.getElementById('pinLockInput');
     var errEl = document.getElementById('pinLockErr');
     var val = (inp ? inp.value : '').trim();
@@ -7929,21 +7952,13 @@
       return;
     }
     if (val === '7998') {
-      try { localStorage.setItem(LOCAL_PIN_UNLOCK_DATE_KEY, getTodayYmdLocal_()); } catch (e) {}
-      var overlay = document.getElementById('pinLockOverlay');
-      if (overlay) overlay.style.display = 'none';
-      if (errEl) errEl.textContent = '';
-      showToast('🔓 ロックを解除しました（本日中は維持されます）');
+      finishPinUnlockSuccess_();
       return;
     }
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run.withSuccessHandler(function(ok) {
         if (ok) {
-          try { localStorage.setItem(LOCAL_PIN_UNLOCK_DATE_KEY, getTodayYmdLocal_()); } catch (e) {}
-          var overlay = document.getElementById('pinLockOverlay');
-          if (overlay) overlay.style.display = 'none';
-          if (errEl) errEl.textContent = '';
-          showToast('🔓 ロックを解除しました');
+          finishPinUnlockSuccess_();
         } else {
           if (errEl) errEl.textContent = 'PIN番号が違います';
           if (inp) { inp.value = ''; inp.focus(); }
@@ -7953,7 +7968,7 @@
       if (errEl) errEl.textContent = 'PIN番号が違います';
       if (inp) { inp.value = ''; inp.focus(); }
     }
-  }
+  };
 
   function syncAiCustomPromptInput_() {
     var el = document.getElementById('cfgAiCustomPrompt');
@@ -7968,19 +7983,20 @@
 
   function saveInstantLocalCache_() {
     try {
-      if (typeof store !== 'undefined' && store) {
+      var src = (typeof realData !== 'undefined' && realData) ? realData : ((typeof store !== 'undefined' && store) ? store : null);
+      if (src) {
         var slim = {
-          chats: (store.chats || []).slice(0, 60),
-          lines: (store.lines || []).slice(0, 60),
-          lineRooms: (store.lineRooms || []).slice(0, 60),
-          mails: (store.mails || []).slice(0, 40),
-          tasks: store.tasks || [],
-          completedTodayTasks: store.completedTodayTasks || [],
-          transferPending: store.transferPending || [],
-          calendarBundle: store.calendarBundle || null,
-          spaceSettings: store.spaceSettings || [],
-          config: store.config || {},
-          todayStr: store.todayStr || getTodayYmdLocal_()
+          chats: (src.chats || []).slice(0, 60),
+          lines: (src.lines || []).slice(0, 60),
+          lineRooms: (src.lineRooms || []).slice(0, 60),
+          mails: (src.mails || []).slice(0, 40),
+          tasks: src.tasks || [],
+          completedTodayTasks: src.completedTodayTasks || [],
+          transferPending: src.transferPending || [],
+          calendarBundle: src.calendarBundle || null,
+          spaceSettings: src.spaceSettings || [],
+          config: src.config || {},
+          todayStr: src.todayStr || getTodayYmdLocal_()
         };
         localStorage.setItem(LOCAL_STORE_CACHE_KEY, JSON.stringify(slim));
       }
@@ -7992,8 +8008,9 @@
       var raw = localStorage.getItem(LOCAL_STORE_CACHE_KEY);
       if (!raw) return false;
       var cached = JSON.parse(raw);
-      if (cached && typeof store !== 'undefined') {
-        Object.assign(store, cached);
+      if (cached) {
+        if (typeof realData !== 'undefined' && realData) Object.assign(realData, cached);
+        if (typeof store !== 'undefined' && store) Object.assign(store, cached);
         if (typeof renderAll === 'function') renderAll();
         syncAiCustomPromptInput_();
         return true;
@@ -8002,7 +8019,8 @@
     return false;
   }
 
-  function toggleVoiceAutoRead() {
+  window.toggleVoiceAutoRead = function() {
+    if (typeof ui === 'undefined') window.ui = {};
     ui.voiceAutoRead = !ui.voiceAutoRead;
     try { localStorage.setItem(LOCAL_VOICE_KEY, ui.voiceAutoRead ? 'true' : 'false'); } catch (e) {}
     var btn = document.getElementById('voiceAutoReadBtn');
@@ -8010,24 +8028,27 @@
       btn.textContent = ui.voiceAutoRead ? '🔊 音声通知ON' : '🔊 音声通知OFF';
       btn.classList.toggle('voice-on', ui.voiceAutoRead);
     }
-    showToast(ui.voiceAutoRead ? '🔊 音声通知をONにしました（設定を永続保存します）' : '🔇 音声通知をOFFにしました');
-  }
+    if (typeof showToast === 'function') {
+      showToast(ui.voiceAutoRead ? '🔊 音声通知をONにしました（設定を永続保存します）' : '🔇 音声通知をOFFにしました');
+    }
+  };
 
-  function saveAiCustomPromptSetting() {
+  window.saveAiCustomPromptSetting = function() {
     var val = (document.getElementById('cfgAiCustomPrompt').value || '').trim();
-    if (typeof currentStore === 'function' && currentStore()) {
-      if (!currentStore().config) currentStore().config = {};
-      currentStore().config.AI_CUSTOM_PROMPT = val;
-    } else if (typeof store !== 'undefined' && store) {
+    if (typeof realData !== 'undefined' && realData) {
+      if (!realData.config) realData.config = {};
+      realData.config.AI_CUSTOM_PROMPT = val;
+    }
+    if (typeof store !== 'undefined' && store) {
       if (!store.config) store.config = {};
       store.config.AI_CUSTOM_PROMPT = val;
     }
     saveInstantLocalCache_();
-    showToast('🤖 AIカスタムプロンプトを保存しました');
-    if (!ui.demoMode && typeof google !== 'undefined' && google.script && google.script.run) {
+    if (typeof showToast === 'function') showToast('🤖 AIカスタムプロンプトを保存しました');
+    if ((!window.ui || !ui.demoMode) && typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run.saveAppConfig({ AI_CUSTOM_PROMPT: val });
     }
-  }
+  };
 
   (function bootstrapFastCockpit_() {
     initPinLockCheck_();
