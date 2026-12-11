@@ -3079,7 +3079,8 @@
       data.tasks = data.tasks.filter(function(t) {
         var ov = ui.localOverrides.tasks[t.id];
         if (ov && ov.expireAt > now) {
-          if (ov.completed) return false;
+          if (ov.completed === true) return false;
+          if (ov.completed === false) t.isCompleted = false;
           if (ov.quadrant) t.quadrant = ov.quadrant;
           if (ov.dueDate !== undefined) t.dueDate = ov.dueDate;
           if (ov.manualDue !== undefined) t.manualDue = ov.manualDue;
@@ -3090,13 +3091,20 @@
         return true;
       });
     }
+    if (data.completedTodayTasks) {
+      data.completedTodayTasks = data.completedTodayTasks.filter(function(ct) {
+        var ov = ui.localOverrides.tasks[ct.id];
+        return !(ov && ov.expireAt > now && ov.completed === false);
+      });
+    }
     if (data.calendarBundle && data.calendarBundle.itemsByDate) {
       Object.keys(data.calendarBundle.itemsByDate).forEach(function(ds) {
         data.calendarBundle.itemsByDate[ds] = (data.calendarBundle.itemsByDate[ds] || []).map(function(it) {
           if (it.itemType !== 'task') return it;
           var ov = ui.localOverrides.tasks[it.id];
           if (ov && ov.expireAt > now) {
-            if (ov.completed) it.isCompleted = true;
+            if (ov.completed === true) it.isCompleted = true;
+            if (ov.completed === false) it.isCompleted = false;
             if (ov.wasOverdue) it.isOverdue = true;
           }
           return it;
@@ -6266,7 +6274,7 @@
     var s = currentStore();
     var idx = (s.completedTodayTasks || []).findIndex(function(x){return String(x.id).trim()===cleanId;});
     var it = idx !== -1 ? s.completedTodayTasks.splice(idx, 1)[0] : { id: cleanId, listId: listId, title: '復元タスク', dueDate: realData.todayStr || getTodayStrClient() };
-    delete ui.localOverrides.tasks[cleanId];
+    ui.localOverrides.tasks[cleanId] = { completed: false, expireAt: Date.now() + 86400000 };
     var dStr = it.dueDate || realData.todayStr || getTodayStrClient();
     if (!s.tasks) s.tasks = [];
     if (!s.tasks.some(function(t){ return String(t.id).trim() === cleanId; })) {
@@ -6293,7 +6301,11 @@
       }
     }
     saveDeviceLocalCache(realData); renderAll();
-    if (!ui.demoMode) google.script.run.setTaskCompletedFromApp(listId, cleanId, false);
+    if (!ui.demoMode) {
+      google.script.run
+        .withSuccessHandler(function() { ui.lastUserActionAt = Date.now(); })
+        .setTaskCompletedFromApp(listId, cleanId, false);
+    }
   }
 
   function openDateModal(listId, taskId, mode) {
@@ -7942,63 +7954,19 @@
 
 // =========================================================================
   // =========================================================================
-  // ⚡ Step 2：0.1秒即時描画キャッシュ・音声通知永続化・AIルール保存
+  // ⚡ Step 2：音声通知永続化・AIルール保存（キャッシュは V16 に統一）
   // =========================================================================
-  var LOCAL_STORE_CACHE_KEY = 'COCKPIT_INSTANT_STORE_V1';
   var LOCAL_VOICE_KEY = 'COCKPIT_VOICE_AUTO_READ_V1';
 
-  function getTodayYmdLocal_() {
-    var d = new Date();
-    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-  }
+  try { localStorage.removeItem('COCKPIT_INSTANT_STORE_V1'); } catch (e) {}
 
   function syncAiCustomPromptInput_() {
     var el = document.getElementById('cfgAiCustomPrompt');
     if (!el || document.activeElement === el) return;
-    var cfg = (typeof currentStore === 'function' && currentStore() && currentStore().config)
-      ? currentStore().config
-      : ((typeof store !== 'undefined' && store && store.config) ? store.config : {});
+    var cfg = (typeof realData !== 'undefined' && realData && realData.config) ? realData.config : {};
     if (cfg && cfg.AI_CUSTOM_PROMPT !== undefined && el.value !== cfg.AI_CUSTOM_PROMPT) {
       el.value = cfg.AI_CUSTOM_PROMPT;
     }
-  }
-
-  function saveInstantLocalCache_() {
-    try {
-      var src = (typeof realData !== 'undefined' && realData) ? realData : ((typeof store !== 'undefined' && store) ? store : null);
-      if (src) {
-        var slim = {
-          chats: (src.chats || []).slice(0, 60),
-          lines: (src.lines || []).slice(0, 60),
-          lineRooms: (src.lineRooms || []).slice(0, 60),
-          mails: (src.mails || []).slice(0, 40),
-          tasks: src.tasks || [],
-          completedTodayTasks: src.completedTodayTasks || [],
-          transferPending: src.transferPending || [],
-          calendarBundle: src.calendarBundle || null,
-          spaceSettings: src.spaceSettings || [],
-          config: src.config || {},
-          todayStr: src.todayStr || getTodayYmdLocal_()
-        };
-        localStorage.setItem(LOCAL_STORE_CACHE_KEY, JSON.stringify(slim));
-      }
-    } catch (e) {}
-  }
-
-  function restoreInstantLocalCache_() {
-    try {
-      var raw = localStorage.getItem(LOCAL_STORE_CACHE_KEY);
-      if (!raw) return false;
-      var cached = JSON.parse(raw);
-      if (cached) {
-        if (typeof realData !== 'undefined' && realData) Object.assign(realData, cached);
-        if (typeof store !== 'undefined' && store) Object.assign(store, cached);
-        if (typeof renderAll === 'function') renderAll();
-        syncAiCustomPromptInput_();
-        return true;
-      }
-    } catch (e) {}
-    return false;
   }
 
   window.toggleVoiceAutoRead = function() {
@@ -8021,11 +7989,9 @@
       if (!realData.config) realData.config = {};
       realData.config.AI_CUSTOM_PROMPT = val;
     }
-    if (typeof store !== 'undefined' && store) {
-      if (!store.config) store.config = {};
-      store.config.AI_CUSTOM_PROMPT = val;
+    if (typeof saveDeviceLocalCache === 'function' && typeof realData !== 'undefined') {
+      saveDeviceLocalCache(realData);
     }
-    saveInstantLocalCache_();
     if (typeof showToast === 'function') showToast('🤖 AIカスタムプロンプトを保存しました');
     if ((!window.ui || !ui.demoMode) && typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run.saveAppConfig({ AI_CUSTOM_PROMPT: val });
@@ -8041,11 +8007,8 @@
       vBtn.textContent = savedVoice ? '🔊 音声通知ON' : '🔊 音声通知OFF';
       vBtn.classList.toggle('voice-on', savedVoice);
     }
-    restoreInstantLocalCache_();
     setTimeout(syncAiCustomPromptInput_, 800);
     setTimeout(syncAiCustomPromptInput_, 2500);
-    setInterval(saveInstantLocalCache_, 8000);
-    window.addEventListener('beforeunload', saveInstantLocalCache_);
   })();
   
 </script>
