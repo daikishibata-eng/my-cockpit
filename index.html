@@ -7707,24 +7707,13 @@
     };
   }
 
-  // ★ 発話内容に合わせて0.1秒で自然な相槌を返す（通信待ちの無音をゼロにする）
+  // ★ 発話内容に関わらず自然で汎用性の高い相槌を0.1秒で返す
   function speakInstantAizuchi(utterance) {
     if (!window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
-      var text = String(utterance || '');
-      var aizuchi = 'はい、確認します。';
-      if (/送|返信|メール|ライン|LINE|チャット|伝え/.test(text)) {
-        aizuchi = 'はい、文面を作ります。';
-      } else if (/予定|スケジュール|カレンダー|会議|ミーティング|ずらし|移動/.test(text)) {
-        aizuchi = 'はい、予定を見ます。';
-      } else if (/タスク|やること|完了|追加/.test(text)) {
-        aizuchi = 'はい、タスクを見ます。';
-      } else if (/調べ|検索|過去|履歴|なんて/.test(text)) {
-        aizuchi = 'はい、履歴を探します。';
-      } else if (/開|タブ|見せて|画面/.test(text)) {
-        aizuchi = 'はい、開きます。';
-      }
+      var aizuchiList = ['はい、少々お待ちください。', '承知しました。', 'はい、確認します。'];
+      var aizuchi = aizuchiList[Math.floor(Math.random() * aizuchiList.length)];
       var voices = window.speechSynthesis.getVoices();
       var u = new SpeechSynthesisUtterance(aizuchi);
       u.lang = 'ja-JP';
