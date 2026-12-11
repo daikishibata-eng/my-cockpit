@@ -3072,6 +3072,7 @@
 
   function applyLocalOverrides(data) {
     var now = Date.now();
+    if (!ui.localOverrides.events) ui.localOverrides.events = {};
     (data.chats || []).forEach(function(c) { var ov = ui.localOverrides.chats[c.id]; if (ov && ov.expireAt > now) c.status = ov.status; });
     (data.lines || []).forEach(function(l) { var ov = ui.localOverrides.lines[l.id]; if (ov && ov.expireAt > now) l.status = ov.status; });
     (data.mails || []).forEach(function(m) { var ov = ui.localOverrides.mails[m.id]; if (ov && ov.expireAt > now) m.status = ov.status; });
@@ -3098,17 +3099,55 @@
       });
     }
     if (data.calendarBundle && data.calendarBundle.itemsByDate) {
+      var evOvMap = ui.localOverrides.events;
       Object.keys(data.calendarBundle.itemsByDate).forEach(function(ds) {
-        data.calendarBundle.itemsByDate[ds] = (data.calendarBundle.itemsByDate[ds] || []).map(function(it) {
-          if (it.itemType !== 'task') return it;
-          var ov = ui.localOverrides.tasks[it.id];
-          if (ov && ov.expireAt > now) {
-            if (ov.completed === true) it.isCompleted = true;
-            if (ov.completed === false) it.isCompleted = false;
-            if (ov.wasOverdue) it.isOverdue = true;
+        data.calendarBundle.itemsByDate[ds] = (data.calendarBundle.itemsByDate[ds] || []).filter(function(it) {
+          if (it.itemType === 'task') {
+            var ov = ui.localOverrides.tasks[it.id];
+            if (ov && ov.expireAt > now) {
+              if (ov.completed === true) it.isCompleted = true;
+              if (ov.completed === false) it.isCompleted = false;
+              if (ov.wasOverdue) it.isOverdue = true;
+              if (ov.dueDate && ov.dueDate !== ds) return false;
+              if (ov.startTime !== undefined) {
+                if (ov.startTime) {
+                  var sp = ov.startTime.split(':');
+                  var ep = (ov.endTime || ov.startTime).split(':');
+                  it.isAllDay = false;
+                  it.startMin = parseInt(sp[0], 10) * 60 + parseInt(sp[1], 10);
+                  it.endMin = Math.max(it.startMin + 15, parseInt(ep[0], 10) * 60 + parseInt(ep[1], 10));
+                  it.timeLabel = ov.startTime + ' 〜 ' + (ov.endTime || ov.startTime);
+                } else {
+                  it.isAllDay = true; it.startMin = 0; it.endMin = 30; it.timeLabel = '終日タスク';
+                }
+              }
+            }
+            return true;
           }
-          return it;
+          var eOv = evOvMap[it.id];
+          if (eOv && eOv.expireAt > now) {
+            if (eOv.deleted) return false;
+            if (eOv.dateStr && eOv.dateStr !== ds) return false;
+            if (eOv.title) it.title = eOv.title;
+            if (eOv.isAllDay !== undefined) it.isAllDay = eOv.isAllDay;
+            if (eOv.startMin !== undefined) it.startMin = eOv.startMin;
+            if (eOv.endMin !== undefined) it.endMin = eOv.endMin;
+            if (eOv.timeLabel) it.timeLabel = eOv.timeLabel;
+          }
+          return true;
         });
+      });
+      // ローカルで新規追加・日付移動した予定がサーバー応答にまだ無ければ補完
+      Object.keys(evOvMap).forEach(function(eid) {
+        var eOv = evOvMap[eid];
+        if (!eOv || eOv.expireAt <= now || eOv.deleted || !eOv.itemSnapshot) return;
+        var targetDs = eOv.dateStr || eOv.itemSnapshot.dateStr;
+        if (!targetDs) return;
+        if (!data.calendarBundle.itemsByDate[targetDs]) data.calendarBundle.itemsByDate[targetDs] = [];
+        var exists = data.calendarBundle.itemsByDate[targetDs].some(function(x) { return x.id === eid && x.itemType === 'event'; });
+        if (!exists) {
+          data.calendarBundle.itemsByDate[targetDs].push(Object.assign({}, eOv.itemSnapshot));
+        }
       });
     }
     if (data.transferPending) data.transferPending = data.transferPending.filter(function(tr) { var ov = ui.localOverrides.transfers[tr.transferKey]; return !(ov && ov.expireAt > now && ov.hidden); });
@@ -5504,6 +5543,7 @@
         bundle.itemsByDate[st.curDate].push(movedObj);
       }
     }
+    if (!ui.localOverrides.events) ui.localOverrides.events = {};
     if (st.item.itemType === 'task' && currentStore().tasks) {
       var tk2 = currentStore().tasks.find(function(x){ return x.id === st.item.id; });
       if (tk2) {
@@ -5515,11 +5555,25 @@
         ui.localOverrides.tasks[tk2.id] = { quadrant: tk2.quadrant, dueDate: st.curDate, manualDue: st.curDate, startTime: startStr, endTime: endStr, wasOverdue: Boolean(tk2.wasOverdue), completed: false, expireAt: Date.now() + 86400000 };
         syncTaskIntoCalendarClient(tk2);
       }
+    } else if (st.item.itemType === 'event') {
+      var movedSnap = Object.assign({}, st.item, {
+        dateStr: st.curDate, isAllDay: st.curIsAllDay,
+        startMin: st.curIsAllDay ? 0 : st.curStartMin,
+        endMin: st.curIsAllDay ? 30 : st.curEndMin,
+        timeLabel: newLabel
+      });
+      ui.localOverrides.events[st.item.id] = {
+        dateStr: st.curDate, isAllDay: st.curIsAllDay,
+        startMin: movedSnap.startMin, endMin: movedSnap.endMin,
+        timeLabel: newLabel, itemSnapshot: movedSnap, expireAt: Date.now() + 86400000
+      };
     }
     saveDeviceLocalCache(realData); renderAll();
     showToast('📅 ' + st.curDate.slice(5).replace('-','/') + ' ' + newLabel + ' に移動しました');
     if (!ui.demoMode) {
-      google.script.run.withFailureHandler(function(err){ alert('移動エラー: ' + err.message); })
+      google.script.run
+        .withSuccessHandler(function(){ ui.lastUserActionAt = Date.now(); })
+        .withFailureHandler(function(err){ alert('移動エラー: ' + err.message); })
         .moveOrResizeCalendarItemFromApp({ id: st.item.id, listId: st.item.listId || '@default', itemType: st.item.itemType, dateStr: st.curDate, toAllDay: st.curIsAllDay, startTime: startStr, endTime: endStr });
     }
   }
@@ -5947,19 +6001,51 @@
         }
       }
     }
+    if (!ui.localOverrides.events) ui.localOverrides.events = {};
+    if (payload.itemType === 'event' && createdItemsRef.length > 0) {
+      if (isEdit && prevEditItem && prevEditItem.id !== tempId) {
+        ui.localOverrides.events[prevEditItem.id] = { deleted: true, expireAt: Date.now() + 86400000 };
+      }
+      ui.localOverrides.events[tempId] = {
+        dateStr: payload.dateStr, title: payload.title, isAllDay: payload.isAllDay,
+        startMin: createdItemsRef[0].startMin, endMin: createdItemsRef[0].endMin,
+        timeLabel: createdItemsRef[0].timeLabel, itemSnapshot: Object.assign({}, createdItemsRef[0]),
+        expireAt: Date.now() + 86400000
+      };
+    } else if (payload.itemType === 'task') {
+      ui.localOverrides.tasks[tempId] = {
+        quadrant: 'unassigned', dueDate: payload.dateStr, manualDue: payload.dateStr,
+        startTime: payload.isAllDay ? '' : payload.startTime, endTime: payload.isAllDay ? '' : payload.endTime,
+        completed: false, expireAt: Date.now() + 86400000
+      };
+    }
+
     saveDeviceLocalCache(realData);
     renderAll();
 
     if (!ui.demoMode) {
       google.script.run.withSuccessHandler(function(res){
+        ui.lastUserActionAt = Date.now();
         if (res && res.id) {
           createdItemsRef.forEach(function(itemRef) {
             itemRef.id = res.id;
             if (res.listId) itemRef.listId = res.listId;
             if (res.meetUrl) itemRef.meetUrl = res.meetUrl;
           });
-          var tk = (currentStore().tasks || []).find(function(x){ return x.id === tempId; });
-          if (tk) { tk.id = res.id; if (res.listId) tk.listId = res.listId; }
+          if (payload.itemType === 'event' && createdItemsRef.length > 0) {
+            delete ui.localOverrides.events[tempId];
+            ui.localOverrides.events[res.id] = {
+              dateStr: payload.dateStr, title: payload.title, isAllDay: payload.isAllDay,
+              startMin: createdItemsRef[0].startMin, endMin: createdItemsRef[0].endMin,
+              timeLabel: createdItemsRef[0].timeLabel, itemSnapshot: Object.assign({}, createdItemsRef[0]),
+              expireAt: Date.now() + 86400000
+            };
+          } else if (payload.itemType === 'task') {
+            var tk = (currentStore().tasks || []).find(function(x){ return x.id === tempId; });
+            if (tk) { tk.id = res.id; if (res.listId) tk.listId = res.listId; }
+            var oldOv = ui.localOverrides.tasks[tempId];
+            if (oldOv) { delete ui.localOverrides.tasks[tempId]; ui.localOverrides.tasks[res.id] = oldOv; }
+          }
           saveDeviceLocalCache(realData);
         }
       }).withFailureHandler(function(e){ alert('保存エラー: ' + e.message); })[rpc](payload);
