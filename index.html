@@ -4,6 +4,43 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>柴田大輝</title>
+  <script>
+    (function() {
+      var GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwGjV7akJpoxnkS1RrHEMLNxix_u9Lvse7VeEg8yMKBcKUDOpl4PdvkE04JD5JGCq7BEQ/exec';
+      if (typeof window.google === 'undefined') window.google = {};
+      if (!window.google.script || !window.google.script.run) {
+        function createRunner(onSuccess, onFailure) {
+          return new Proxy({}, {
+            get: function(_, prop) {
+              if (prop === 'withSuccessHandler') return function(cb) { return createRunner(cb, onFailure); };
+              if (prop === 'withFailureHandler') return function(cb) { return createRunner(onSuccess, cb); };
+              return function() {
+                var args = Array.prototype.slice.call(arguments);
+                fetch(GAS_WEB_APP_URL, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify({ fn: String(prop), args: args })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                  if (data && data.ok) {
+                    if (typeof onSuccess === 'function') onSuccess(data.result);
+                  } else {
+                    var err = new Error((data && data.error) || 'GAS APIエラー');
+                    if (typeof onFailure === 'function') onFailure(err);
+                  }
+                })
+                .catch(function(err) {
+                  if (typeof onFailure === 'function') onFailure(err);
+                });
+              };
+            }
+          });
+        }
+        window.google.script = { run: createRunner(null, null) };
+      }
+    })();
+  </script>
   <style>
     :root {
       --bg: #f1f5f9;
