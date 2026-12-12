@@ -8078,12 +8078,32 @@
     });
   }
 
-  // 3. 起動直後にPIN解除済みならGASから最新データを取得
+  // 3. 起動直後にPIN解除済みならローカルキャッシュを即表示したまま裏側で静かに同期
   setTimeout(function() {
     if (isUnlocked && typeof syncLatest === 'function') {
-      syncLatest(false, false);
+      syncLatest(true, false);
     }
-  }, 200);
+  }, 400);
+
+  // 4. スマホで別アプリへ切り替え時はマイクを安全停止し、戻ったら自動再開（タブ強制リロード防止）
+  var wasAiModeBeforeHide = 'off';
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden) {
+      wasAiModeBeforeHide = aiMode;
+      clearTimeout(restartTimer);
+      stopBargeInListener();
+      if (recInst) { try { recInst.abort(); } catch (e) {} recInst = null; }
+      isListening = false;
+    } else {
+      if (wasAiModeBeforeHide !== 'off' && aiMode !== 'off') {
+        setTimeout(function() {
+          if (!document.hidden && aiMode !== 'off' && !isSpeaking) {
+            startListen();
+          }
+        }, 350);
+      }
+    }
+  });
 })();
 
 // =========================================================================
