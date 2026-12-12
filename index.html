@@ -7450,16 +7450,17 @@
     }, delayMs || 150);
   }
 
-  // 割り込み即停止（Spaceキー または 読み上げ中のボタンタップ）
+  // 割り込み即停止（声で「ストップ」「止まって」 / Spaceキー / ボタンタップ）
   window.interruptSpeechToListen = function() {
     clearTimeout(restartTimer);
+    stopBargeInListener();
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     isSpeaking = false;
     aiMode = 'active';
     activeBufferText = '';
     updateBtn();
-    setSlim('🎙️ 割り込みました。ご用件をどうぞ（最後に「以上」と言ってください）', !!pendingAct);
-    scheduleListen(100);
+    setSlim('🎙️ 停止しました。ご用件をどうぞ（最後に「以上」と言ってください）', !!pendingAct);
+    scheduleListen(150);
   };
 
   document.addEventListener('keydown', function(e) {
@@ -7472,10 +7473,51 @@
     }
   });
 
+  var bargeInRec = null;
+  function stopBargeInListener() {
+    if (bargeInRec) {
+      try { bargeInRec.abort(); } catch (e) {}
+      bargeInRec = null;
+    }
+  }
+
+  function startBargeInListener() {
+    stopBargeInListener();
+    if (!isSpeaking || aiMode === 'off') return;
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    try {
+      var r = new SR();
+      r.lang = 'ja-JP';
+      r.interimResults = true;
+      r.continuous = true;
+      bargeInRec = r;
+      r.onresult = function(ev) {
+        if (!isSpeaking) return;
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+          var tr = (ev.results[i][0].transcript || '').replace(/[。、！!？?\s]/g, '');
+          if (/(?:ストップ|止まって|とまって|止めて|とめて|静かに|しずかに|黙って|だまって|もういい|キャンセル)/.test(tr)) {
+            stopBargeInListener();
+            window.interruptSpeechToListen();
+            return;
+          }
+        }
+      };
+      r.onerror = function() {};
+      r.onend = function() {
+        if (isSpeaking && bargeInRec === r) {
+          setTimeout(function() { if (isSpeaking) startBargeInListener(); }, 150);
+        }
+      };
+      r.start();
+    } catch (e) {}
+  }
+
   function speak(txt, done) {
     if (!txt || !window.speechSynthesis) { if (done) done(); return; }
     try {
       clearTimeout(restartTimer);
+      stopBargeInListener();
       if (recInst) { try { recInst.abort(); } catch (e) {} recInst = null; }
       isListening = false;
       window.speechSynthesis.cancel();
@@ -7492,10 +7534,14 @@
       updateBtn();
 
       var finished = false;
+      var bargeInTimer = setTimeout(startBargeInListener, 500);
+
       function finishSpeak() {
         if (finished) return;
         finished = true;
         clearTimeout(fallbackTimer);
+        clearTimeout(bargeInTimer);
+        stopBargeInListener();
         isSpeaking = false;
         updateBtn();
         if (done) setTimeout(done, 450);
@@ -7506,6 +7552,7 @@
       u.onerror = finishSpeak;
       window.speechSynthesis.speak(u);
     } catch (e) {
+      stopBargeInListener();
       isSpeaking = false;
       updateBtn();
       if (done) done();
@@ -7594,9 +7641,16 @@
         var currentChunk = (sessionFinal + interim).trim();
         if (!currentChunk) return;
 
-        // 1. 待機中（standby）：途中結果の時点で「お願い」を検知したら即座に反応！
+        // 1. 待機中（standby）：「終了」で完全停止、「お願い」で起動！
         if (aiMode === 'standby') {
           var normPv = currentChunk.replace(/[。、！!？?\s]/g, '');
+          if (/(?:完全終了|終了します|終了|おわり|終わり|バイバイ|ストップ|オフ|OFF|off)[。、！!？?\s]*$/i.test(normPv)) {
+            try { rec.abort(); } catch (e) {}
+            speak('AI音声を完全に終了します。', function() {
+              window.stopAllAiVoiceAndReset();
+            });
+            return;
+          }
           var wakeMatch = normPv.match(/(?:お願いします|お願い|おねがいします|おねがい|ねえAI|コックピット)(.*)$/i);
           if (wakeMatch) {
             aiMode = 'active';
