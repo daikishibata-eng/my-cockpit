@@ -2712,10 +2712,24 @@
     return false;
   }
 
-  function isUserTyping() {
+  function isAnyModalOpen() {
+    var modals = document.querySelectorAll('.modal-bg');
+    for (var i = 0; i < modals.length; i++) {
+      if (modals[i].style.display === 'flex') return true;
+    }
+    return false;
+  }
+
+  function isUserBusyInteracting() {
     if (hasActiveDraftText()) return true;
+    if (isAnyModalOpen()) return true;
+    if (ui.calDragState || ui.crossDragState || ui.touchDragActive || (typeof clockState !== 'undefined' && clockState.dragging)) return true;
     var a = document.activeElement;
-    return a && ['textarea','input','select'].indexOf(a.tagName.toLowerCase()) !== -1;
+    return Boolean(a && ['textarea','input','select'].indexOf(a.tagName.toLowerCase()) !== -1);
+  }
+
+  function isUserTyping() {
+    return isUserBusyInteracting();
   }
 
   function normalizePastTasksToTodayClient(data) {
@@ -3013,12 +3027,12 @@
     });
     setInterval(function() {
       if (ui.menu === 'calendar' || ui.menu === 'taskcal') updateCalendarNowLinePosition();
-      if (!ui.demoMode && !isUserTyping() && !ui.calDragState && !ui.crossDragState && !ui.isSyncingInFlight && document.visibilityState === 'visible') {
-        if (Date.now() - ui.lastUserActionAt > 40000 && Date.now() - ui.lastSyncAt > 55000) {
-          syncLatest(true, false);
+      if (!ui.demoMode && !isUserBusyInteracting() && !ui.isSyncingInFlight && document.visibilityState === 'visible') {
+        if (Date.now() - ui.lastUserActionAt > 8000 && Date.now() - ui.lastSyncAt > 11000) {
+          syncLatest(true, false, true);
         }
       }
-    }, 45000);
+    }, 12000);
   };
 
   function buildColorPaletteUi() {
@@ -3076,6 +3090,7 @@
     (data.chats || []).forEach(function(c) { var ov = ui.localOverrides.chats[c.id]; if (ov && ov.expireAt > now) c.status = ov.status; });
     (data.lines || []).forEach(function(l) { var ov = ui.localOverrides.lines[l.id]; if (ov && ov.expireAt > now) l.status = ov.status; });
     (data.mails || []).forEach(function(m) { var ov = ui.localOverrides.mails[m.id]; if (ov && ov.expireAt > now) m.status = ov.status; });
+
     if (data.tasks) {
       data.tasks = data.tasks.filter(function(t) {
         var ov = ui.localOverrides.tasks[t.id];
@@ -3087,17 +3102,28 @@
           if (ov.manualDue !== undefined) t.manualDue = ov.manualDue;
           if (ov.startTime !== undefined) t.startTime = ov.startTime;
           if (ov.endTime !== undefined) t.endTime = ov.endTime;
+          if (ov.excludedDates !== undefined) t.excludedDates = ov.excludedDates;
+          if (ov.recEndDate !== undefined) t.recEndDate = ov.recEndDate;
           if (ov.wasOverdue) t.wasOverdue = true;
         }
         return true;
       });
+      Object.keys(ui.localOverrides.tasks).forEach(function(tid) {
+        var ov = ui.localOverrides.tasks[tid];
+        if (!ov || ov.expireAt <= now || ov.completed || !ov.taskSnapshot) return;
+        if (!data.tasks.some(function(x) { return x.id === tid; })) {
+          data.tasks.unshift(Object.assign({}, ov.taskSnapshot));
+        }
+      });
     }
+
     if (data.completedTodayTasks) {
       data.completedTodayTasks = data.completedTodayTasks.filter(function(ct) {
         var ov = ui.localOverrides.tasks[ct.id];
         return !(ov && ov.expireAt > now && ov.completed === false);
       });
     }
+
     if (data.calendarBundle && data.calendarBundle.itemsByDate) {
       var evOvMap = ui.localOverrides.events;
       Object.keys(data.calendarBundle.itemsByDate).forEach(function(ds) {
@@ -3105,10 +3131,15 @@
           if (it.itemType === 'task') {
             var ov = ui.localOverrides.tasks[it.id];
             if (ov && ov.expireAt > now) {
-              if (ov.completed === true) it.isCompleted = true;
+              if (ov.completed === true) return false;
               if (ov.completed === false) it.isCompleted = false;
+              if (ov.excludedDates) {
+                var exList = String(ov.excludedDates).split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+                if (exList.indexOf(ds) !== -1) return false;
+              }
+              if (ov.recEndDate && ds > ov.recEndDate) return false;
               if (ov.wasOverdue) it.isOverdue = true;
-              if (ov.dueDate && ov.dueDate !== ds) return false;
+              if (ov.dueDate && !it.isRecurring && ov.dueDate !== ds) return false;
               if (ov.startTime !== undefined) {
                 if (ov.startTime) {
                   var sp = ov.startTime.split(':');
@@ -3124,10 +3155,12 @@
             }
             return true;
           }
-          var eOv = evOvMap[it.id];
+          var eOv = evOvMap[it.id] || (it.recurringParentId ? evOvMap[it.recurringParentId] : null);
           if (eOv && eOv.expireAt > now) {
-            if (eOv.deleted) return false;
-            if (eOv.dateStr && eOv.dateStr !== ds) return false;
+            if (eOv.deleted === 'all') return false;
+            if (eOv.deleted === 'this_only' && eOv.targetDateStr === ds) return false;
+            if (eOv.deleted === 'following' && eOv.targetDateStr && ds >= eOv.targetDateStr) return false;
+            if (eOv.dateStr && !it.isRecurring && eOv.dateStr !== ds) return false;
             if (eOv.title) it.title = eOv.title;
             if (eOv.isAllDay !== undefined) it.isAllDay = eOv.isAllDay;
             if (eOv.startMin !== undefined) it.startMin = eOv.startMin;
@@ -3137,7 +3170,7 @@
           return true;
         });
       });
-      // ローカルで新規追加・日付移動した予定がサーバー応答にまだ無ければ補完
+
       Object.keys(evOvMap).forEach(function(eid) {
         var eOv = evOvMap[eid];
         if (!eOv || eOv.expireAt <= now || eOv.deleted || !eOv.itemSnapshot) return;
@@ -3161,8 +3194,8 @@
     if (reloadBtn) { reloadBtn.disabled = false; reloadBtn.textContent = '🔄 更新'; }
   }
 
-  function syncLatest(isSilent, forceRefresh) {
-    if (isSilent && (isUserTyping() || ui.isSyncingInFlight || Date.now() - ui.lastUserActionAt < 25000)) return;
+  function syncLatest(isSilent, forceRefresh, isLightSync) {
+    if (isSilent && (isUserBusyInteracting() || ui.isSyncingInFlight || Date.now() - ui.lastUserActionAt < 8000)) return;
     if (!isSilent) {
       ui.lastUserActionAt = Date.now();
     }
@@ -3171,7 +3204,7 @@
     ui.lastSyncAt = Date.now();
     var reloadBtn = document.getElementById('reloadBtn');
     var errBox = document.getElementById('globalErrorBox');
-    setSyncText(isSilent ? '裏側確認中...' : '最優先で最新取得中...');
+    setSyncText(isSilent ? '⚡同期中...' : '最優先で最新取得中...');
     if (!isSilent && reloadBtn) {
       reloadBtn.disabled = true;
       reloadBtn.textContent = '取得中...';
@@ -3189,15 +3222,25 @@
       if (mySeq !== ui.syncSeq) return;
       finishReloadButtonUi();
       if (data) {
+        if (isLightSync && (!data.spaceSettings || data.spaceSettings.length === 0) && realData.spaceSettings) {
+          data.spaceSettings = realData.spaceSettings;
+        }
+        if (isLightSync && (!data.directoryPeople || data.directoryPeople.length === 0) && realData.directoryPeople) {
+          data.directoryPeople = realData.directoryPeople;
+        }
         applyLocalOverrides(data);
         normalizePastTasksToTodayClient(data);
         detectAndNotifyNewItems(data);
         realData = data;
         if (!ui.calStartDate) ui.calStartDate = data.todayStr;
-        saveDeviceLocalCache(realData); rebuildGuestPool();
+        saveDeviceLocalCache(realData);
+        if (!isLightSync) rebuildGuestPool();
       }
-      if (!isSilent || !isUserTyping()) renderAll();
-      else updateTopBadges();
+      if (!isSilent || !isUserBusyInteracting()) {
+        renderAll();
+      } else {
+        updateTopBadges();
+      }
       if (!isSilent) showToast('✅ 最新データに更新しました');
     }).withFailureHandler(function(err) {
       if (mySeq !== ui.syncSeq) return;
@@ -3206,7 +3249,7 @@
         errBox.textContent = '同期エラー: ' + (err && err.message ? err.message : String(err));
         errBox.classList.remove('hidden');
       }
-    }).syncLatestDashboardData(ui.calStartDate || '', ui.calNumDays || 1, Boolean(forceRefresh));
+    }).syncLatestDashboardData(ui.calStartDate || '', ui.calNumDays || 1, Boolean(forceRefresh), Boolean(isLightSync));
   }
 
   function detectAndNotifyNewItems(newData) {
@@ -5702,26 +5745,39 @@
       });
     }
 
-    if (item.itemType === 'task' && currentStore().tasks) {
+    if (!ui.localOverrides.events) ui.localOverrides.events = {};
+    if (item.itemType === 'event') {
+      var targetOvId = (scope === 'all' && item.recurringParentId) ? item.recurringParentId : item.id;
+      ui.localOverrides.events[targetOvId] = {
+        deleted: scope,
+        targetDateStr: item.dateStr,
+        expireAt: Date.now() + 86400000
+      };
+    } else if (item.itemType === 'task' && currentStore().tasks) {
       if (scope === 'all') {
         currentStore().tasks = currentStore().tasks.filter(function(t){ return t.id !== item.id; });
         ui.localOverrides.tasks[item.id] = { completed: true, expireAt: Date.now() + 86400000 };
       } else {
         var tk = currentStore().tasks.find(function(t){ return t.id === item.id; });
-        if (tk) {
-          if (scope === 'this_only') {
-            var exArr = (tk.excludedDates || '').split(',').map(function(s){return s.trim();}).filter(Boolean);
-            if (exArr.indexOf(item.dateStr) === -1) exArr.push(item.dateStr);
-            tk.excludedDates = exArr.join(',');
-          } else if (scope === 'following') {
-            var dObj = new Date(item.dateStr + 'T12:00:00+09:00');
-            dObj.setDate(dObj.getDate() - 1);
-            var prevDayStr = dObj.getFullYear() + '-' + ('0'+(dObj.getMonth()+1)).slice(-2) + '-' + ('0'+dObj.getDate()).slice(-2);
-            tk.recEndDate = prevDayStr;
-            if (!tk.anchorDate || item.dateStr <= tk.anchorDate) {
-              currentStore().tasks = currentStore().tasks.filter(function(t){ return t.id !== item.id; });
-              ui.localOverrides.tasks[item.id] = { completed: true, expireAt: Date.now() + 86400000 };
-            }
+        var curOv = ui.localOverrides.tasks[item.id] || {};
+        if (scope === 'this_only') {
+          var baseEx = (tk ? tk.excludedDates : curOv.excludedDates) || '';
+          var exArr = baseEx.split(',').map(function(s){return s.trim();}).filter(Boolean);
+          if (exArr.indexOf(item.dateStr) === -1) exArr.push(item.dateStr);
+          var joinedEx = exArr.join(',');
+          if (tk) tk.excludedDates = joinedEx;
+          ui.localOverrides.tasks[item.id] = Object.assign({}, curOv, { excludedDates: joinedEx, expireAt: Date.now() + 86400000 });
+        } else if (scope === 'following') {
+          var dObj = new Date(item.dateStr + 'T12:00:00+09:00');
+          dObj.setDate(dObj.getDate() - 1);
+          var prevDayStr = dObj.getFullYear() + '-' + ('0'+(dObj.getMonth()+1)).slice(-2) + '-' + ('0'+dObj.getDate()).slice(-2);
+          if (tk) tk.recEndDate = prevDayStr;
+          var isAllGone = Boolean(tk && (!tk.anchorDate || item.dateStr <= tk.anchorDate));
+          if (isAllGone) {
+            currentStore().tasks = currentStore().tasks.filter(function(t){ return t.id !== item.id; });
+            ui.localOverrides.tasks[item.id] = { completed: true, recEndDate: prevDayStr, expireAt: Date.now() + 86400000 };
+          } else {
+            ui.localOverrides.tasks[item.id] = Object.assign({}, curOv, { recEndDate: prevDayStr, expireAt: Date.now() + 86400000 });
           }
         }
       }
@@ -5730,7 +5786,9 @@
     saveDeviceLocalCache(realData); renderAll();
     showToast('🗑️ 削除しました');
     if (!ui.demoMode) {
-      google.script.run.withFailureHandler(function(err){ alert('削除エラー: ' + err.message); })
+      google.script.run
+        .withSuccessHandler(function(){ ui.lastUserActionAt = Date.now(); })
+        .withFailureHandler(function(err){ alert('削除エラー: ' + err.message); })
         .deleteCalendarItemFromApp({
           id: item.id, listId: item.listId || '@default', itemType: item.itemType,
           dateStr: item.dateStr, recurringParentId: item.recurringParentId || '', deleteScope: scope
@@ -7682,25 +7740,24 @@
         var fullUtterance = (activeBufferText ? (activeBufferText + ' ' + currentChunk) : currentChunk).trim();
         var normFull = fullUtterance.replace(/[。、！!？?\s]/g, '');
 
-        // 2-a. 確認待ち中（「はい」/「いいえ」）は部分一致でも即実行！（AIに再送してループするのを完全に防止）
+        // 2-a. 確認待ち中：承諾／拒否は即実行！条件修正（「〜にして」「〜に変えて」）を含む場合はAIへ引き継いで再構成！
         if (pendingAct) {
           var cleanReply = normFull.replace(/(?:以上です|以上|いじょうです|いじょう)$/g, '');
-          if (/(?:はい|うん|お願い|実行|送って|送信|オッケー|OK|ok|いいよ|よろしく|大丈夫|進めて|やって)/i.test(cleanReply)) {
+          var hasConditionModify = /(?:ただし|ただ|じゃなく|ではなく|変えて|変更|修正|にして|に変え|時刻|時間|日付|明日|明後日|今日|文面|メッセージ)/.test(cleanReply);
+          if (!hasConditionModify && /(?:はい|うん|お願い|実行|送って|送信|オッケー|OK|ok|いいよ|よろしく|大丈夫|進めて|やって)/i.test(cleanReply)) {
             activeBufferText = '';
             sessionFinal = '';
             try { rec.abort(); } catch (e) {}
             window.confirmPendingAiAction();
             return;
           }
-          if (/(?:いいえ|いや|やめて|中止|キャンセル|だめ|ダメ|違う|ストップ|取り消し)/i.test(cleanReply)) {
+          if (!hasConditionModify && /(?:いいえ|いや|やめて|中止|キャンセル|だめ|ダメ|違う|ストップ|取り消し)/i.test(cleanReply)) {
             activeBufferText = '';
             sessionFinal = '';
             try { rec.abort(); } catch (e) {}
             window.cancelPendingAiAction();
             return;
           }
-          setSlim('❓ 「はい」または「いいえ」でお答えください', true);
-          return;
         }
 
         // 2-b. 「終了」ワードが含まれたら即座に待機モードへ戻る
@@ -7822,6 +7879,7 @@
       activeChatSpace: (window.ui && window.ui.activeChatSpace) || '',
       activeLineUser: (window.ui && window.ui.activeLineUser) || '',
       recentDialogue: recentDialogue,
+      pendingAction: pendingAct,
       unrepliedChats: (d.chats || []).filter(function(m) { return m.status === 'unreplied'; }).slice(0, 15).map(function(m) {
         return { id: m.id, spaceName: m.spaceName, spaceTitle: m.sender, sender: m.senderPersonName || m.sender, text: String(m.text || '').slice(0, 120), time: m.timeStr };
       }),
@@ -7847,7 +7905,6 @@
     };
   }
 
-  // ★ 発話内容に関わらず自然で汎用性の高い相槌を0.1秒で返す
   function speakInstantAizuchi(utterance) {
     if (!window.speechSynthesis) return;
     try {
@@ -7868,10 +7925,10 @@
   function handleSpoken(utterance) {
     var norm = utterance.replace(/[。、！!？?\s]/g, '');
     if (pendingAct) {
-      if (/^(はい|うん|お願い|お願いします|実行|実行して|送って|送信|オッケー|OK|ok|いいよ|よろしく)$/.test(norm)) { window.confirmPendingAiAction(); return; }
-      if (/^(いいえ|いや|やめて|中止|キャンセル|だめ|ダメ|違う|ストップ)$/.test(norm)) { window.cancelPendingAiAction(); return; }
+      var hasModify = /(?:ただし|ただ|じゃなく|ではなく|変えて|変更|修正|にして|に変え|時刻|時間|日付|明日|明後日|今日|文面|メッセージ)/.test(norm);
+      if (!hasModify && /(?:はい|うん|お願い|実行|送って|送信|オッケー|OK|ok|いいよ|よろしく|大丈夫|進めて|やって)/i.test(norm)) { window.confirmPendingAiAction(); return; }
+      if (!hasModify && /(?:いいえ|いや|やめて|中止|キャンセル|だめ|ダメ|違う|ストップ|取り消し)/i.test(norm)) { window.cancelPendingAiAction(); return; }
     }
-    // 終了ワード：待機モード（「お願い」待ち）へ戻る
     if (/^(終了|おわり|終わり|バイバイ|ありがとう|ありがとうございました|またね|もう大丈夫|一旦切るね)$/.test(norm)) {
       speak('はい、待機モードに戻ります。また「お願い」でお呼びください。', function() {
         enterStandbyMode('👂 待機中：「お願い」と呼びかけると起動します');
@@ -7879,12 +7936,11 @@
       return;
     }
 
+    var ctx = buildRichAiContext();
     pendingAct = null;
     pushDialogue('user', utterance);
     speakInstantAizuchi(utterance);
     setSlim('⏳ 処理中: 「' + utterance + '」', false);
-
-    var ctx = buildRichAiContext();
 
     google.script.run
       .withSuccessHandler(function(res) {
@@ -7933,9 +7989,9 @@
     speak('かしこまりました、キャンセルしました。', function() { if (aiMode === 'active') scheduleListen(200); });
   };
 
-  // 全操作対応・汎用ディスパッチャー
   function dispatchAiActions(actions) {
     if (!Array.isArray(actions)) return;
+    if (window.ui) window.ui.lastUserActionAt = Date.now();
 
     actions.forEach(function(act) {
       if (!act || !act.type || act.type === 'chat_only' || act.type === 'none') return;
@@ -7967,10 +8023,13 @@
           if (act.channel === 'line' && act.targetId) {
             switchMenu('line');
             if (typeof openLineTalkRoom === 'function') openLineTalkRoom(act.targetId);
-            setTimeout(function() {
+            var setLineDraft = function(tries) {
               var ta = document.querySelector('#msgList textarea');
               if (ta) { ta.value = act.text || ''; ta.focus(); }
-            }, 80);
+              else if (tries > 0) setTimeout(function() { setLineDraft(tries - 1); }, 80);
+            };
+            setTimeout(function() { setLineDraft(6); }, 60);
+
           } else if (act.channel === 'chat' && act.targetId) {
             switchMenu('chat');
             var spId = act.targetId;
@@ -7979,10 +8038,14 @@
               if (hitC) spId = hitC.spaceName;
             }
             if (spId && typeof openChatSpaceRoom === 'function') openChatSpaceRoom(spId);
-            setTimeout(function() {
-              var ta = document.querySelector('#msgList textarea');
+            if (act.msgId && window.ui) window.ui.selectedChatMsgId = act.msgId;
+            var setChatDraft = function(tries) {
+              var ta = (act.msgId && document.getElementById('inp_' + act.msgId)) || document.querySelector('#msgList textarea');
               if (ta) { ta.value = act.text || ''; ta.focus(); }
-            }, 100);
+              else if (tries > 0) setTimeout(function() { setChatDraft(tries - 1); }, 80);
+            };
+            setTimeout(function() { setChatDraft(8); }, 80);
+
           } else if (act.channel === 'mail' && act.targetId) {
             switchMenu('mail');
             setTimeout(function() {
@@ -8037,32 +8100,162 @@
 
         } else if (t === 'create_task' && act.title) {
           var td = act.dateStr || (typeof getTodayStrClient === 'function' ? getTodayStrClient() : '');
-          google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(false, true); })
-            .createCalendarItemFromApp({ itemType: 'task', title: act.title, dateStr: td, isAllDay: !act.startTime, startTime: act.startTime || '', endTime: act.endTime || '', recurrence: 'none' });
+          var tmpTaskId = 'tmp_tk_' + Date.now();
+          var isTimedT = Boolean(act.startTime);
+          var stT = act.startTime || '';
+          var spT = (stT || '10:00').split(':');
+          var etT = isTimedT ? (act.endTime || minsToHHMMClient(Math.min(23 * 60 + 45, parseInt(spT[0], 10) * 60 + parseInt(spT[1], 10) + 30))) : '';
+          var newTaskObj = {
+            id: tmpTaskId, listId: '@default', title: act.title,
+            dueDate: td, originalDue: td, manualDue: td,
+            startTime: stT, endTime: etT, recurrence: 'none', quadrant: 'unassigned', sortOrder: 0
+          };
+          if (window.realData && Array.isArray(window.realData.tasks)) {
+            window.realData.tasks.unshift(newTaskObj);
+          }
+          if (window.ui && window.ui.localOverrides) {
+            window.ui.localOverrides.tasks[tmpTaskId] = {
+              quadrant: 'unassigned', dueDate: td, manualDue: td, startTime: stT, endTime: etT,
+              completed: false, taskSnapshot: Object.assign({}, newTaskObj), expireAt: Date.now() + 86400000
+            };
+          }
+          if (typeof syncTaskIntoCalendarClient === 'function') syncTaskIntoCalendarClient(newTaskObj);
+          if (typeof saveDeviceLocalCache === 'function') saveDeviceLocalCache(window.realData);
+          if (typeof renderAll === 'function') renderAll();
+
+          google.script.run.withSuccessHandler(function(res) {
+            if (res && res.id) {
+              newTaskObj.id = res.id;
+              if (res.listId) newTaskObj.listId = res.listId;
+              if (window.ui && window.ui.localOverrides && window.ui.localOverrides.tasks[tmpTaskId]) {
+                var oldOv = window.ui.localOverrides.tasks[tmpTaskId];
+                oldOv.taskSnapshot.id = res.id;
+                delete window.ui.localOverrides.tasks[tmpTaskId];
+                window.ui.localOverrides.tasks[res.id] = oldOv;
+              }
+              if (typeof syncTaskIntoCalendarClient === 'function') syncTaskIntoCalendarClient(newTaskObj);
+              if (typeof saveDeviceLocalCache === 'function') saveDeviceLocalCache(window.realData);
+              if (typeof renderAll === 'function') renderAll();
+            }
+          }).createCalendarItemFromApp({ itemType: 'task', title: act.title, dateStr: td, isAllDay: !isTimedT, startTime: stT, endTime: etT, recurrence: 'none' });
 
         } else if (t === 'create_event' && act.title) {
           var ed = act.dateStr || (typeof getTodayStrClient === 'function' ? getTodayStrClient() : '');
           var st = act.startTime || '10:00';
           var sp = st.split(':');
-          var et = act.endTime || (typeof minsToHHMMClient === 'function' ? minsToHHMMClient(Math.min(23 * 60 + 45, parseInt(sp[0], 10) * 60 + parseInt(sp[1], 10) + 60)) : '11:00');
-          google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(false, true); })
-            .createCalendarItemFromApp({ itemType: 'event', title: act.title, dateStr: ed, isAllDay: false, startTime: st, endTime: et, location: act.location || '', recurrence: 'none' });
+          var sMin = parseInt(sp[0], 10) * 60 + parseInt(sp[1], 10);
+          var et = act.endTime || minsToHHMMClient(Math.min(23 * 60 + 45, sMin + 60));
+          var ep = et.split(':');
+          var eMin = Math.max(sMin + 15, parseInt(ep[0], 10) * 60 + parseInt(ep[1], 10));
+          var tmpEvId = 'tmp_ev_' + Date.now();
+          var newEvObj = {
+            id: tmpEvId, listId: '@default', itemType: 'event', isCompleted: false, isOverdue: false,
+            isRecurring: false, recurrence: 'none', colorId: '3', title: act.title, dateStr: ed,
+            timeLabel: st + ' 〜 ' + et, isAllDay: false, startMin: sMin, endMin: eMin,
+            meetUrl: '', guests: [], location: act.location || '', description: '', calendarName: 'マイカレンダー'
+          };
+          var calB = window.realData && window.realData.calendarBundle;
+          if (calB && calB.itemsByDate) {
+            if (!calB.itemsByDate[ed]) calB.itemsByDate[ed] = [];
+            calB.itemsByDate[ed].push(newEvObj);
+          }
+          if (window.ui && window.ui.localOverrides) {
+            if (!window.ui.localOverrides.events) window.ui.localOverrides.events = {};
+            window.ui.localOverrides.events[tmpEvId] = {
+              dateStr: ed, title: act.title, isAllDay: false, startMin: sMin, endMin: eMin,
+              timeLabel: newEvObj.timeLabel, itemSnapshot: Object.assign({}, newEvObj), expireAt: Date.now() + 86400000
+            };
+          }
+          if (typeof saveDeviceLocalCache === 'function') saveDeviceLocalCache(window.realData);
+          if (typeof renderAll === 'function') renderAll();
+
+          google.script.run.withSuccessHandler(function(res) {
+            if (res && res.id) {
+              newEvObj.id = res.id;
+              if (res.meetUrl) newEvObj.meetUrl = res.meetUrl;
+              if (window.ui && window.ui.localOverrides && window.ui.localOverrides.events[tmpEvId]) {
+                var oldEOv = window.ui.localOverrides.events[tmpEvId];
+                oldEOv.itemSnapshot.id = res.id;
+                delete window.ui.localOverrides.events[tmpEvId];
+                window.ui.localOverrides.events[res.id] = oldEOv;
+              }
+              if (typeof saveDeviceLocalCache === 'function') saveDeviceLocalCache(window.realData);
+              if (typeof renderAll === 'function') renderAll();
+            }
+          }).createCalendarItemFromApp({ itemType: 'event', title: act.title, dateStr: ed, isAllDay: false, startTime: st, endTime: et, location: act.location || '', recurrence: 'none' });
 
         } else if (t === 'move_or_resize_event' && act.id) {
           var md = act.dateStr || (typeof getTodayStrClient === 'function' ? getTodayStrClient() : '');
           var mst = act.startTime || '09:00';
           var msp = mst.split(':');
-          var met = act.endTime || (typeof minsToHHMMClient === 'function' ? minsToHHMMClient(Math.min(23 * 60 + 45, parseInt(msp[0], 10) * 60 + parseInt(msp[1], 10) + 30)) : '');
+          var msMin = parseInt(msp[0], 10) * 60 + parseInt(msp[1], 10);
+          var met = act.endTime || minsToHHMMClient(Math.min(23 * 60 + 45, msMin + 30));
+          var mep = met.split(':');
+          var meMin = Math.max(msMin + 15, parseInt(mep[0], 10) * 60 + parseInt(mep[1], 10));
+
           if (act.itemType === 'task' && typeof applyDueDateAndTime === 'function') {
             applyDueDateAndTime(act.listId || '@default', act.id, md, act.toAllDay ? '' : mst, act.toAllDay ? '' : met);
           } else {
-            google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(false, true); })
-              .moveOrResizeCalendarItemFromApp({ id: act.id, listId: act.listId || '@default', itemType: act.itemType || 'event', dateStr: md, toAllDay: !!act.toAllDay, startTime: act.toAllDay ? '' : mst, endTime: act.toAllDay ? '' : met });
+            var calB2 = window.realData && window.realData.calendarBundle;
+            var movedEv = null;
+            if (calB2 && calB2.itemsByDate) {
+              Object.keys(calB2.itemsByDate).forEach(function(ds) {
+                var arr = calB2.itemsByDate[ds] || [];
+                var idx = arr.findIndex(function(x) { return x.id === act.id; });
+                if (idx !== -1) {
+                  movedEv = arr.splice(idx, 1)[0];
+                }
+              });
+              if (movedEv) {
+                movedEv.dateStr = md;
+                movedEv.isAllDay = !!act.toAllDay;
+                movedEv.startMin = act.toAllDay ? 0 : msMin;
+                movedEv.endMin = act.toAllDay ? 30 : meMin;
+                movedEv.timeLabel = act.toAllDay ? '終日' : (mst + ' 〜 ' + met);
+                if (!calB2.itemsByDate[md]) calB2.itemsByDate[md] = [];
+                calB2.itemsByDate[md].push(movedEv);
+                if (window.ui && window.ui.localOverrides) {
+                  if (!window.ui.localOverrides.events) window.ui.localOverrides.events = {};
+                  window.ui.localOverrides.events[act.id] = {
+                    dateStr: md, isAllDay: movedEv.isAllDay, startMin: movedEv.startMin, endMin: movedEv.endMin,
+                    timeLabel: movedEv.timeLabel, itemSnapshot: Object.assign({}, movedEv), expireAt: Date.now() + 86400000
+                  };
+                }
+              }
+            }
+            if (typeof saveDeviceLocalCache === 'function') saveDeviceLocalCache(window.realData);
+            if (typeof renderAll === 'function') renderAll();
+            google.script.run.moveOrResizeCalendarItemFromApp({ id: act.id, listId: act.listId || '@default', itemType: act.itemType || 'event', dateStr: md, toAllDay: !!act.toAllDay, startTime: act.toAllDay ? '' : mst, endTime: act.toAllDay ? '' : met });
           }
 
         } else if (t === 'delete_calendar_item' && act.id) {
-          google.script.run.withSuccessHandler(function() { if (typeof syncLatest === 'function') syncLatest(false, true); })
-            .deleteCalendarItemFromApp({ id: act.id, listId: act.listId || '@default', itemType: act.itemType || 'event', dateStr: act.dateStr || '', deleteScope: 'this_only' });
+          var delScope = act.deleteScope || 'this_only';
+          var delDate = act.dateStr || (typeof getTodayStrClient === 'function' ? getTodayStrClient() : '');
+          var calB3 = window.realData && window.realData.calendarBundle;
+          if (calB3 && calB3.itemsByDate) {
+            Object.keys(calB3.itemsByDate).forEach(function(ds) {
+              calB3.itemsByDate[ds] = (calB3.itemsByDate[ds] || []).filter(function(x) {
+                if (x.id !== act.id) return true;
+                if (delScope === 'this_only' && delDate) return ds !== delDate;
+                if (delScope === 'following' && delDate) return ds < delDate;
+                return false;
+              });
+            });
+          }
+          if (act.itemType === 'task' && window.realData && window.realData.tasks) {
+            if (delScope === 'all') {
+              window.realData.tasks = window.realData.tasks.filter(function(tk) { return tk.id !== act.id; });
+            }
+            if (window.ui && window.ui.localOverrides) {
+              window.ui.localOverrides.tasks[act.id] = { completed: delScope === 'all', excludedDates: delScope === 'this_only' ? delDate : '', expireAt: Date.now() + 86400000 };
+            }
+          } else if (window.ui && window.ui.localOverrides) {
+            if (!window.ui.localOverrides.events) window.ui.localOverrides.events = {};
+            window.ui.localOverrides.events[act.id] = { deleted: delScope, targetDateStr: delDate, expireAt: Date.now() + 86400000 };
+          }
+          if (typeof saveDeviceLocalCache === 'function') saveDeviceLocalCache(window.realData);
+          if (typeof renderAll === 'function') renderAll();
+          google.script.run.deleteCalendarItemFromApp({ id: act.id, listId: act.listId || '@default', itemType: act.itemType || 'event', dateStr: delDate, deleteScope: delScope });
 
         } else if (t === 'run_transfer' && act.transferKey && typeof runSingleTransfer === 'function') {
           var trIdx = ((window.realData && window.realData.transferPending) || []).findIndex(function(x) { return x.transferKey === act.transferKey; });
