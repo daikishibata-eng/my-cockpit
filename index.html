@@ -7505,11 +7505,11 @@
       view.setUint16(34, 8, true);
       writeStr(36, 'data');
       view.setUint32(40, numSamples, true);
-      for (var j = 0; j < numSamples; j++) view.setUint8(44 + j, j % 2 === 0 ? 129 : 127);
+      for (var j = 0; j < numSamples; j++) view.setUint8(44 + j, 128);
       var blob = new Blob([buffer], { type: 'audio/wav' });
       var audio = new Audio(URL.createObjectURL(blob));
       audio.loop = true;
-      audio.volume = 1.0;
+      audio.volume = 0.01;
       bgSilentAudio = audio;
       return audio;
     } catch (e) { return null; }
