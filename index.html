@@ -3280,7 +3280,12 @@
       showToast(newAlerts[0]);
       ui.lastNewItemAnnouncement = newVoiceDetails.join('。続いて、');
       if (ui.voiceAutoRead) {
-        speakJapaneseText('新着メッセージがあります。' + newAlerts[0] + '。内容を読み上げる場合は「教えて」と話しかけてください。');
+        var announceMsg = '新着メッセージがあります。' + newAlerts[0] + '。内容を読み上げる場合は「教えて、以上」とお伝えください。';
+        if (typeof window.announceNewMessageAndListen === 'function') {
+          window.announceNewMessageAndListen(announceMsg);
+        } else {
+          speakJapaneseText(announceMsg);
+        }
       }
     }
   }
@@ -7447,16 +7452,17 @@
     window.google.script.run = makeRunner(null, null);
   }
 
-  // 2. 音声対話制御：「お願い」で起動 ➔ 「以上」まで途切れず聴取 ➔ 返答後も連続会話 ➔ 「終了」で待機モードへ
-  // mode: 'off' | 'standby' | 'active'
+  // 2. 音声対話制御：新着直後の自動聴取・MediaSession(ロック画面開始/終了)・「教えて」「以上」対応
+  // mode: 'off' | 'standby' | 'active' | 'new_item_prompt'
   var aiMode = 'off';
   var recInst = null;
   var isListening = false;
   var isSpeaking = false;
   var pendingAct = null;
   var restartTimer = null;
+  var newItemPromptTimer = null;
   var recentDialogue = [];
-  var activeBufferText = ''; // 「以上」が言われるまで発話を蓄積するバッファ
+  var activeBufferText = '';
 
   function pushDialogue(role, text) {
     if (!text) return;
@@ -7475,19 +7481,44 @@
     pill.classList.add('show');
   }
 
+  // バックグラウンド・ロック画面でも通知バーに「開始（再生）・終了（停止）」ボタンを表示・連動
+  function syncMediaSessionState() {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      var statusText = aiMode === 'off' ? '停止中（再生で開始）' : (aiMode === 'standby' ? '待機中（「お願い」で起動）' : '音声会話中');
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: 'AI音声アシスタント：' + statusText,
+        artist: (typeof getAppDisplayName === 'function') ? getAppDisplayName() : '業務コックピット',
+        album: 'バックグラウンド音声操作'
+      });
+      navigator.mediaSession.playbackState = (aiMode === 'off') ? 'paused' : 'playing';
+      navigator.mediaSession.setActionHandler('play', function() {
+        if (aiMode === 'off') window.toggleAiHandsfreeVoice();
+      });
+      navigator.mediaSession.setActionHandler('pause', function() {
+        window.stopAllAiVoiceAndReset();
+      });
+      navigator.mediaSession.setActionHandler('stop', function() {
+        window.stopAllAiVoiceAndReset();
+      });
+    } catch (e) {}
+  }
+
   function updateBtn() {
     var btn = document.getElementById('aiOneBtn');
-    if (!btn) return;
-    btn.classList.remove('listening', 'standby');
-    if (aiMode === 'off') {
-      btn.textContent = '🤖 AI';
-    } else if (aiMode === 'standby') {
-      btn.classList.add('standby');
-      btn.textContent = '👂 待機中';
-    } else {
-      if (isListening) btn.classList.add('listening');
-      btn.textContent = isListening ? '🛑 聴取中' : '🤖 会話中';
+    if (btn) {
+      btn.classList.remove('listening', 'standby');
+      if (aiMode === 'off') {
+        btn.textContent = '🤖 AI';
+      } else if (aiMode === 'standby') {
+        btn.classList.add('standby');
+        btn.textContent = '👂 待機中';
+      } else {
+        if (isListening) btn.classList.add('listening');
+        btn.textContent = isListening ? '🛑 聴取中' : '🤖 会話中';
+      }
     }
+    syncMediaSessionState();
   }
 
   function warmUpSpeechEngine_() {
@@ -7508,9 +7539,9 @@
     }, delayMs || 150);
   }
 
-  // 割り込み即停止（声で「ストップ」「止まって」 / Spaceキー / ボタンタップ）
   window.interruptSpeechToListen = function() {
     clearTimeout(restartTimer);
+    clearTimeout(newItemPromptTimer);
     stopBargeInListener();
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     isSpeaking = false;
@@ -7583,7 +7614,7 @@
       var voices = window.speechSynthesis.getVoices();
       var u = new SpeechSynthesisUtterance(String(txt));
       u.lang = 'ja-JP';
-      u.rate = 1.3;
+      u.rate = 1.25;
       u.volume = 1.0;
       var jaVoice = voices.find(function(v) { return v.lang && v.lang.indexOf('ja') !== -1; });
       if (jaVoice) u.voice = jaVoice;
@@ -7602,7 +7633,7 @@
         stopBargeInListener();
         isSpeaking = false;
         updateBtn();
-        if (done) setTimeout(done, 450);
+        if (done) setTimeout(done, 400);
       }
 
       var fallbackTimer = setTimeout(finishSpeak, Math.max(2000, txt.length * 170));
@@ -7617,8 +7648,35 @@
     }
   }
 
+  // ★ 新着通知の音声案内後に、AIがOFF状態でも20秒間だけ自動聴取スタンバイにする
+  window.announceNewMessageAndListen = function(announceText) {
+    var prevMode = aiMode;
+    clearTimeout(newItemPromptTimer);
+    if (prevMode === 'off') {
+      aiMode = 'new_item_prompt';
+    }
+    activeBufferText = '';
+    updateBtn();
+    setSlim('🔔 新着通知：「教えて、以上」で内容を読み上げます', false);
+    speak(announceText, function() {
+      if (aiMode === 'new_item_prompt') {
+        scheduleListen(100);
+        // 20秒間応答がなければ元のOFF状態へ静かに戻す
+        newItemPromptTimer = setTimeout(function() {
+          if (aiMode === 'new_item_prompt') {
+            window.stopAllAiVoiceAndReset();
+          }
+        }, 20000);
+      } else if (aiMode !== 'off') {
+        scheduleListen(100);
+      }
+    });
+  };
+
   window.stopAllAiVoiceAndReset = function() {
     clearTimeout(restartTimer);
+    clearTimeout(newItemPromptTimer);
+    stopBargeInListener();
     aiMode = 'off';
     isListening = false;
     isSpeaking = false;
@@ -7649,12 +7707,40 @@
   };
 
   function enterStandbyMode(msg) {
+    clearTimeout(newItemPromptTimer);
     aiMode = 'standby';
     pendingAct = null;
     activeBufferText = '';
     updateBtn();
     setSlim(msg || '👂 待機中：「お願い」と呼びかけると起動します', false);
     scheduleListen(150);
+  }
+
+  // 未返信メッセージの内容を読み上げテキストに組み立てるヘルパー
+  function buildUnreadReadoutSpeech() {
+    var d = window.realData || {};
+    var parts = [];
+    if (window.ui && window.ui.lastNewItemAnnouncement) {
+      parts.push(window.ui.lastNewItemAnnouncement);
+      window.ui.lastNewItemAnnouncement = '';
+    } else {
+      var unLines = (d.lines || []).filter(function(x) { return x.status === 'unreplied'; });
+      var unChats = (d.chats || []).filter(function(x) { return x.status === 'unreplied'; });
+      var unMails = (d.mails || []).filter(function(x) { return x.status === 'unreplied'; });
+      unLines.slice(0, 5).forEach(function(l) {
+        parts.push('公式LINE、' + (l.sender || '相手') + 'より、' + String(l.text || '').slice(0, 100));
+      });
+      unChats.slice(0, 5).forEach(function(c) {
+        var who = c.senderPersonName ? (c.sender + 'の' + c.senderPersonName) : (c.sender || '相手');
+        parts.push('Googleチャット、' + who + 'より、' + String(c.text || '').slice(0, 100));
+      });
+      unMails.slice(0, 3).forEach(function(m) {
+        parts.push('メール、' + (m.sender || '相手') + 'より、件名、' + String(m.subject || 'なし').slice(0, 40) + '、本文、' + String(m.text || '').slice(0, 80));
+      });
+    }
+    return parts.length > 0
+      ? ('未返信メッセージをお伝えします。' + parts.join('。続いて、') + '。以上です。')
+      : '現在、未返信のメッセージはありません。';
   }
 
   function startListen() {
@@ -7675,9 +7761,11 @@
       var sessionFinal = '';
 
       rec.onstart = function() {
-        isListening = (aiMode === 'active');
+        isListening = (aiMode === 'active' || aiMode === 'new_item_prompt');
         updateBtn();
-        if (aiMode === 'active') {
+        if (aiMode === 'new_item_prompt') {
+          setSlim('🔔 「教えて、以上」と話すと新着を読み上げます', false);
+        } else if (aiMode === 'active') {
           if (pendingAct) {
             setSlim('🎙️ 「はい」または「いいえ」とお答えください', true);
           } else {
@@ -7699,6 +7787,30 @@
         var currentChunk = (sessionFinal + interim).trim();
         if (!currentChunk) return;
 
+        // 0. 新着アナウンス直後の自動スタンバイ中：「教えて」「以上」に反応して読み上げ、完了後は元のOFFへ戻る
+        if (aiMode === 'new_item_prompt') {
+          var fullNew = (activeBufferText ? (activeBufferText + ' ' + currentChunk) : currentChunk).trim();
+          var endNew = fullNew.match(/^(.*?)(?:以上です|以上|いじょうです|いじょう)[。、！!？?\s]*$/);
+          if (endNew) {
+            clearTimeout(newItemPromptTimer);
+            var cmdNew = (endNew[1] || '').replace(/[。、！!？?\s]/g, '');
+            activeBufferText = '';
+            try { rec.abort(); } catch (e) {}
+            if (/(?:教えて|おしえて|読んで|よんで|新着|内容|確認)/.test(cmdNew)) {
+              var readout = buildUnreadReadoutSpeech();
+              setSlim('🔊 ' + readout, false);
+              speak(readout, function() {
+                window.stopAllAiVoiceAndReset();
+              });
+            } else {
+              window.stopAllAiVoiceAndReset();
+            }
+          } else {
+            setSlim('🔔 聴取中: 「' + fullNew + ' ...」（最後に「以上」）', false);
+          }
+          return;
+        }
+
         // 1. 待機中（standby）：「終了」で完全停止、「お願い」で起動！
         if (aiMode === 'standby') {
           var normPv = currentChunk.replace(/[。、！!？?\s]/g, '');
@@ -7715,7 +7827,6 @@
             activeBufferText = '';
             updateBtn();
             var afterWake = (wakeMatch[1] || '').trim();
-            // 「お願い、〇〇して以上」まで一気に言った場合
             var endInWake = afterWake.match(/^(.*?)(?:以上です|以上|いじょうです|いじょう)[。、！!？?\s]*$/);
             if (endInWake && endInWake[1].trim()) {
               var cmd0 = endInWake[1].trim();
@@ -7740,7 +7851,7 @@
         var fullUtterance = (activeBufferText ? (activeBufferText + ' ' + currentChunk) : currentChunk).trim();
         var normFull = fullUtterance.replace(/[。、！!？?\s]/g, '');
 
-        // 2-a. 確認待ち中：承諾／拒否は即実行！条件修正（「〜にして」「〜に変えて」）を含む場合はAIへ引き継いで再構成！
+        // 2-a. 確認待ち中
         if (pendingAct) {
           var cleanReply = normFull.replace(/(?:以上です|以上|いじょうです|いじょう)$/g, '');
           var hasConditionModify = /(?:ただし|ただ|じゃなく|ではなく|変えて|変更|修正|にして|に変え|時刻|時間|日付|明日|明後日|今日|文面|メッセージ)/.test(cleanReply);
@@ -7760,7 +7871,7 @@
           }
         }
 
-        // 2-b. 「終了」ワードが含まれたら即座に待機モードへ戻る
+        // 2-b. 「終了」ワードが含まれたら待機モードへ戻る
         if (/(?:終了します|終了|おわり|終わり|バイバイ|ありがとう|ありがとうございました|またね|もう大丈夫|一旦切るね)[。、！!？?\s]*$/.test(normFull)) {
           activeBufferText = '';
           try { rec.abort(); } catch (e) {}
@@ -7770,7 +7881,7 @@
           return;
         }
 
-        // 2-c. 「以上」が含まれたら確定してAIへ送信！
+        // 2-c. 「以上」が含まれたら確定！
         var endMatch = fullUtterance.match(/^(.*?)(?:以上です|以上|いじょうです|いじょう)[。、！!？?\s]*$/);
         if (endMatch) {
           var finalCommand = (endMatch[1] || '').trim();
@@ -7784,7 +7895,6 @@
           return;
         }
 
-        // 2-d. 「以上」がまだ言われていない場合は画面に表示しつつ聴取を継続（絶対に勝手に送信しない）
         setSlim('🎙️ 聴取中: 「' + fullUtterance + ' ...」（最後に「以上」）', !!pendingAct);
       };
 
@@ -7810,8 +7920,7 @@
         updateBtn();
         if (aiMode === 'off' || isSpeaking) return;
 
-        // ブラウザの無音タイムアウトで認識が一旦切れた場合、確定済みテキストをバッファに保持したまま即座に再接続！
-        if (aiMode === 'active' && sessionFinal.trim()) {
+        if ((aiMode === 'active' || aiMode === 'new_item_prompt') && sessionFinal.trim()) {
           activeBufferText = (activeBufferText ? (activeBufferText + ' ' + sessionFinal.trim()) : sessionFinal.trim()).trim();
           setSlim('🎙️ 聴取継続中: 「' + activeBufferText + ' ...」（最後に「以上」）', !!pendingAct);
         }
@@ -7933,6 +8042,16 @@
       speak('はい、待機モードに戻ります。また「お願い」でお呼びください。', function() {
         enterStandbyMode('👂 待機中：「お願い」と呼びかけると起動します');
       });
+      return;
+    }
+
+  // ★ 「教えて」「読んで」と言われたら未返信メッセージを即座に読み上げ
+    if (/^(?:教えて|おしえて|読んで|よんで|新着教えて|未読教えて|新着を読んで|未読を読んで)$/.test(norm)) {
+      var readoutTxt = buildUnreadReadoutSpeech();
+      pushDialogue('user', utterance);
+      pushDialogue('assistant', readoutTxt);
+      setSlim('🔊 ' + readoutTxt, false);
+      speak(readoutTxt, function() { if (aiMode === 'active') scheduleListen(200); });
       return;
     }
 
