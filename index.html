@@ -8090,6 +8090,10 @@
       return;
     }
 
+    if (typeof window.tryHandleAiProposalVoiceCommand === 'function' && window.tryHandleAiProposalVoiceCommand(utterance)) {
+      return;
+    }
+
   // ★ 「教えて」「読んで」と言われたら未返信メッセージを即座に読み上げ
     if (/^(?:教えて|おしえて|読んで|よんで|新着教えて|未読教えて|新着を読んで|未読を読んで)$/.test(norm)) {
       var readoutTxt = buildUnreadReadoutSpeech();
@@ -8523,7 +8527,7 @@
 </script>
 
   <!-- ========================================================================= -->
-<!-- 🤖 Part 2：AI事前準備（承認制アクション）＆ 自己改善学習UI                 -->
+<!-- 🤖 Part 2：AI事前準備（音声承認・修正対応）＆ 学習ルール管理UI             -->
 <!-- ========================================================================= -->
 <style>
   #aiProposalDock {
@@ -8568,6 +8572,20 @@
   .ai-prop-btn-no {
     background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 6px;
     padding: 5px 10px; font-size: 12px; cursor: pointer;
+  }
+  /* 設定画面：学習ルール管理ボックス */
+  #aiLearnedRulesBox {
+    margin-top: 14px; padding: 12px; border-radius: 10px;
+    background: #f8fafc; border: 1px solid #e2e8f0;
+  }
+  .ai-rule-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 7px;
+    padding: 7px 10px; margin-top: 6px; font-size: 12px;
+  }
+  .ai-rule-cat {
+    display: inline-block; background: #e0e7ff; color: #3730a3;
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-right: 5px;
   }
 </style>
 
@@ -8630,9 +8648,9 @@
     dock.innerHTML = html;
   };
 
-  window.handleProposalDecision = function(proposalId, decision) {
+  window.handleProposalDecision = function(proposalId, decision, overrideText, onDoneSpeak) {
     var ta = document.getElementById('propEdit_' + proposalId);
-    var editedText = ta ? ta.value : '';
+    var editedText = (overrideText !== undefined && overrideText !== null) ? overrideText : (ta ? ta.value : '');
     var card = document.getElementById('propCard_' + proposalId);
     if (card) card.style.opacity = '0.5';
 
@@ -8640,12 +8658,17 @@
       .withSuccessHandler(function(res) {
         window.aiPendingProposals = (window.aiPendingProposals || []).filter(function(x) { return x.proposalId !== proposalId; });
         window.renderAiProposalDock();
-        if (typeof showToast === 'function') showToast((res && res.message) || '処理しました');
+        window.fetchAiLearnedRulesForSettings();
+        var msg = (res && res.message) || '処理しました';
+        if (typeof showToast === 'function') showToast(msg);
         if (decision === 'approved' && typeof syncLatest === 'function') syncLatest(true, true);
+        if (typeof onDoneSpeak === 'function') onDoneSpeak(msg);
       })
       .withFailureHandler(function(err) {
         if (card) card.style.opacity = '1';
-        if (typeof showToast === 'function') showToast('エラー: ' + (err && err.message ? err.message : err));
+        var errMsg = 'エラー: ' + (err && err.message ? err.message : err);
+        if (typeof showToast === 'function') showToast(errMsg);
+        if (typeof onDoneSpeak === 'function') onDoneSpeak(errMsg);
       })
       .resolveAiProposalAndLearn(proposalId, decision, editedText, '');
   };
@@ -8662,16 +8685,169 @@
       .getPendingAiProposalsFromServer();
   };
 
-  window.enableBackgroundAiTriggerFromApp = function() {
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (typeof showToast === 'function') showToast((res && res.message) || 'トリガーを設定しました');
-      })
-      .setupBackgroundAiAutonomousTrigger();
+  // =========================================================================
+  // 🎙️ 音声からのAI事前準備操作（読み上げ・承認・却下・文面修正）
+  // =========================================================================
+  function speakProposalFeedback_(text) {
+    if (!window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(String(text));
+      u.lang = 'ja-JP';
+      u.rate = 1.25;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function parseProposalIndex_(cmd) {
+    var m = cmd.match(/([1-9１-９一二三四五六七八九])/);
+    if (!m) return 0; // 未指定なら先頭(#1)を対象
+    var map = { '1':0,'１':0,'一':0, '2':1,'２':1,'二':1, '3':2,'３':2,'三':2, '4':3,'４':3,'四':3, '5':4,'５':4,'五':4 };
+    return (map[m[1]] !== undefined) ? map[m[1]] : 0;
+  }
+
+  // 音声コマンドが「AI事前準備（提案）」に対する操作なら横取りして即処理する
+  window.tryHandleAiProposalVoiceCommand = function(utterance) {
+    var norm = String(utterance || '').replace(/[。、！!？?\s]/g, '');
+    var list = window.aiPendingProposals || [];
+
+    // 1. 提案一覧の読み上げ（「AIの提案を教えて」「事前準備を読んで」など）
+    if (/(?:AIの提案|提案を教えて|提案読んで|事前準備|下書き教えて|下書き読んで)/.test(norm)) {
+      if (list.length === 0) {
+        speakProposalFeedback_('現在、承認待ちのAI事前準備はありません。');
+        return true;
+      }
+      var parts = ['承認待ちのAI事前準備が' + list.length + '件あります。'];
+      list.slice(0, 5).forEach(function(p, i) {
+        var kind = p.proposalType === 'draft_reply' ? '返信下書き' : (p.proposalType === 'create_task' ? 'タスク候補' : '予定候補');
+        parts.push((i + 1) + '番、' + p.partnerName + 'の' + kind + '、内容は、' + String(p.draftText || p.title).slice(0, 80));
+      });
+      parts.push('承認、却下、または修正内容を番号でお知らせください。以上です。');
+      speakProposalFeedback_(parts.join(' '));
+      return true;
+    }
+
+    // 2. 提案の文面修正（「1番を〇〇に修正して」「1番をもっと丁寧にして」など）
+    if (list.length > 0 && /(?:修正|変更|書き換え|直して|変えて|にして)/.test(norm) && /(?:番|提案|下書き|事前準備)/.test(norm)) {
+      var idxM = parseProposalIndex_(norm);
+      var targetM = list[idxM];
+      if (!targetM) {
+        speakProposalFeedback_('指定された番号の提案が見つかりません。');
+        return true;
+      }
+      speakProposalFeedback_((idxM + 1) + '番の文面を修正します。少々お待ちください。');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.ok && res.newDraftText) {
+            targetM.draftText = res.newDraftText;
+            var ta = document.getElementById('propEdit_' + targetM.proposalId);
+            if (ta) ta.value = res.newDraftText;
+            speakProposalFeedback_('書き換えました。新しい内容は、' + res.newDraftText + '、です。承認する場合は' + (idxM + 1) + '番を承認、とお話しください。');
+          } else {
+            speakProposalFeedback_((res && res.message) || '修正できませんでした。');
+          }
+        })
+        .rewriteAiProposalByVoice(targetM.proposalId, utterance);
+      return true;
+    }
+
+    // 3. 提案の承認（「1番を承認」「全部承認」「提案を承認して」など）
+    if (list.length > 0 && /(?:承認|実行して|それで送って)/.test(norm) && /(?:番|提案|下書き|事前準備|全部)/.test(norm)) {
+      if (/全部/.test(norm)) {
+        speakProposalFeedback_('承認待ちの' + list.length + '件をすべて実行します。');
+        list.slice().forEach(function(item) {
+          window.handleProposalDecision(item.proposalId, 'approved');
+        });
+        return true;
+      }
+      var idxA = parseProposalIndex_(norm);
+      var targetA = list[idxA];
+      if (!targetA) {
+        speakProposalFeedback_('指定された番号の提案が見つかりません。');
+        return true;
+      }
+      window.handleProposalDecision(targetA.proposalId, 'approved', null, function(msg) {
+        speakProposalFeedback_((idxA + 1) + '番を承認して実行しました。');
+      });
+      return true;
+    }
+
+    // 4. 提案の却下（「1番を却下」「1番は削除して」など）
+    if (list.length > 0 && /(?:却下|削除|いらない|不要)/.test(norm) && /(?:番|提案|下書き|事前準備)/.test(norm)) {
+      var idxR = parseProposalIndex_(norm);
+      var targetR = list[idxR];
+      if (!targetR) {
+        speakProposalFeedback_('指定された番号の提案が見つかりません。');
+        return true;
+      }
+      window.handleProposalDecision(targetR.proposalId, 'rejected', null, function() {
+        speakProposalFeedback_((idxR + 1) + '番を却下し、今後の判断基準に学習しました。');
+      });
+      return true;
+    }
+
+    return false;
   };
 
-  // 起動後および定期同期のタイミングで未承認のAI事前準備を取得
+  // =========================================================================
+  // ⚙️ 設定画面：学習済みルール一覧の確認＆削除UI
+  // =========================================================================
+  function ensureLearnedRulesBoxInSettings_() {
+    var box = document.getElementById('aiLearnedRulesBox');
+    if (box) return box;
+    var promptInput = document.getElementById('cfgAiCustomPrompt');
+    if (!promptInput || !promptInput.parentNode) return null;
+
+    box = document.createElement('div');
+    box.id = 'aiLearnedRulesBox';
+    box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+      '<strong style="font-size:13px;color:#1e293b;">🧠 AIが自動学習したルール一覧（自己改善ループ）</strong>' +
+      '<button type="button" onclick="fetchAiLearnedRulesForSettings()" style="background:none;border:none;color:#2563eb;font-size:11px;cursor:pointer;">🔄 更新</button>' +
+      '</div>' +
+      '<div style="font-size:11px;color:#64748b;margin-top:2px;">下書きの修正・却下からAIが自動学習した判断基準です。不要なルールは削除できます。</div>' +
+      '<div id="aiLearnedRulesList" style="margin-top:6px;font-size:12px;color:#64748b;">読み込み中...</div>';
+
+    // カスタムプロンプト保存ボタンの直後に挿入
+    var parent = promptInput.parentNode;
+    parent.appendChild(box);
+    return box;
+  }
+
+  window.fetchAiLearnedRulesForSettings = function() {
+    ensureLearnedRulesBoxInSettings_();
+    if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        var listEl = document.getElementById('aiLearnedRulesList');
+        if (!listEl) return;
+        var rules = (res && res.rules) || [];
+        if (rules.length === 0) {
+          listEl.innerHTML = '<div style="padding:8px;color:#94a3b8;">まだ学習ルールはありません（提案を修正して承認・却下すると自動で蓄積されます）。</div>';
+          return;
+        }
+        listEl.innerHTML = rules.map(function(r) {
+          return '<div class="ai-rule-item" id="ruleRow_' + escapeHtml_(r.ruleId) + '">' +
+            '<div><span class="ai-rule-cat">' + escapeHtml_(r.category) + '</span><span>' + escapeHtml_(r.ruleText) + '</span></div>' +
+            '<button type="button" onclick="deleteAiLearnedRuleItem(\'' + escapeHtml_(r.ruleId) + '\')" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:5px;padding:3px 8px;font-size:11px;cursor:pointer;flex-shrink:0;">🗑️ 削除</button>' +
+          '</div>';
+        }).join('');
+      })
+      .getAiLearnedRulesListForSettings();
+  };
+
+  window.deleteAiLearnedRuleItem = function(ruleId) {
+    var row = document.getElementById('ruleRow_' + ruleId);
+    if (row) row.style.opacity = '0.4';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (typeof showToast === 'function') showToast((res && res.message) || '削除しました');
+        window.fetchAiLearnedRulesForSettings();
+      })
+      .deleteAiLearnedRuleById(ruleId);
+  };
+
   setTimeout(window.fetchPendingAiProposals, 1800);
+  setTimeout(window.fetchAiLearnedRulesForSettings, 2200);
   setInterval(window.fetchPendingAiProposals, 60000);
 })();
 </script>
