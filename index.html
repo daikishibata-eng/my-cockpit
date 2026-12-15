@@ -7481,13 +7481,38 @@
     pill.classList.add('show');
   }
 
-  // バックグラウンド・ロック画面でも通知バーに「開始（再生）・終了（停止）」ボタンを表示・連動
+  // バックグラウンド・ロック画面でも確実に通知バーに「開始（再生）・終了（停止）」ボタンを表示させる無音オーディオ連携
+  var bgSilentAudio = null;
+  function ensureBgSilentAudio_() {
+    if (bgSilentAudio) return bgSilentAudio;
+    try {
+      // 1秒間の完全無音WAVデータをメモリ上に生成（外部通信ゼロ）
+      var wavBase64 = 'UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      var audio = new Audio('data:audio/wav;base64,' + wavBase64);
+      audio.loop = true;
+      audio.volume = 0.01;
+      bgSilentAudio = audio;
+      return audio;
+    } catch (e) { return null; }
+  }
+
   function syncMediaSessionState() {
+    var audio = ensureBgSilentAudio_();
+    if (audio) {
+      if (aiMode === 'off') {
+        try { audio.pause(); } catch (e) {}
+      } else {
+        try { audio.play().catch(function(){}); } catch (e) {}
+      }
+    }
+
     if (!('mediaSession' in navigator)) return;
     try {
-      var statusText = aiMode === 'off' ? '停止中（再生で開始）' : (aiMode === 'standby' ? '待機中（「お願い」で起動）' : '音声会話中');
+      var statusText = aiMode === 'off'
+        ? '停止中（▶で開始）'
+        : (aiMode === 'standby' ? '待機中（「お願い」で起動）' : '音声会話中（⏸で終了）');
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: 'AI音声アシスタント：' + statusText,
+        title: 'AI音声：' + statusText,
         artist: (typeof getAppDisplayName === 'function') ? getAppDisplayName() : '業務コックピット',
         album: 'バックグラウンド音声操作'
       });
