@@ -8521,6 +8521,160 @@
   })();
   
 </script>
+
+  <!-- ========================================================================= -->
+<!-- 🤖 Part 2：AI事前準備（承認制アクション）＆ 自己改善学習UI                 -->
+<!-- ========================================================================= -->
+<style>
+  #aiProposalDock {
+    display: none;
+    margin: 8px 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #eef6ff 0%, #f5f3ff 100%);
+    border: 1px solid #bfdbfe;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+    font-size: 13px;
+  }
+  #aiProposalDock.has-items { display: block; }
+  .ai-prop-header {
+    display: flex; align-items: center; justify-content: space-between;
+    font-weight: 700; color: #1e3a8a; margin-bottom: 8px;
+  }
+  .ai-prop-card {
+    background: #fff; border: 1px solid #dbeafe; border-radius: 9px;
+    padding: 9px 11px; margin-bottom: 7px;
+  }
+  .ai-prop-card:last-child { margin-bottom: 0; }
+  .ai-prop-meta {
+    display: flex; align-items: center; gap: 6px; font-size: 11px; color: #475569; margin-bottom: 4px;
+  }
+  .ai-prop-badge {
+    background: #dbeafe; color: #1d4ed8; padding: 1px 6px; border-radius: 4px; font-weight: 700;
+  }
+  .ai-prop-title { font-weight: 700; color: #0f172a; margin-bottom: 5px; }
+  .ai-prop-textarea {
+    width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 6px;
+    padding: 6px 8px; font-size: 13px; line-height: 1.45; resize: vertical; min-height: 54px;
+    font-family: inherit;
+  }
+  .ai-prop-actions {
+    display: flex; gap: 8px; justify-content: flex-end; margin-top: 7px;
+  }
+  .ai-prop-btn-ok {
+    background: #2563eb; color: #fff; border: none; border-radius: 6px;
+    padding: 5px 12px; font-weight: 700; font-size: 12px; cursor: pointer;
+  }
+  .ai-prop-btn-no {
+    background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 6px;
+    padding: 5px 10px; font-size: 12px; cursor: pointer;
+  }
+</style>
+
+<script>
+(function() {
+  window.aiPendingProposals = [];
+
+  function ensureProposalDock_() {
+    var dock = document.getElementById('aiProposalDock');
+    if (dock) return dock;
+    dock = document.createElement('div');
+    dock.id = 'aiProposalDock';
+    var anchor = document.getElementById('msgList') || document.body;
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(dock, anchor);
+    } else {
+      document.body.appendChild(dock);
+    }
+    return dock;
+  }
+
+  function escapeHtml_(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  window.renderAiProposalDock = function() {
+    var dock = ensureProposalDock_();
+    var list = window.aiPendingProposals || [];
+    if (list.length === 0) {
+      dock.classList.remove('has-items');
+      dock.innerHTML = '';
+      return;
+    }
+    dock.classList.add('has-items');
+    var html = '<div class="ai-prop-header">' +
+      '<span>🤖 AI事前準備（承認待ち ' + list.length + '件）</span>' +
+      '<button type="button" onclick="fetchPendingAiProposals()" style="background:none;border:none;color:#2563eb;font-size:11px;cursor:pointer;">🔄 再読込</button>' +
+      '</div>';
+
+    list.forEach(function(p, idx) {
+      var typeLabel = p.proposalType === 'draft_reply' ? '💬 返信下書き'
+        : (p.proposalType === 'create_task' ? '✅ タスク候補' : '📅 予定候補');
+      var chLabel = p.sourceChannel === 'line' ? 'LINE' : (p.sourceChannel === 'chat' ? 'Chat' : 'Gmail');
+      html += '<div class="ai-prop-card" id="propCard_' + escapeHtml_(p.proposalId) + '">' +
+        '<div class="ai-prop-meta">' +
+          '<span class="ai-prop-badge">#' + (idx + 1) + ' ' + typeLabel + '</span>' +
+          '<span>' + escapeHtml_(chLabel) + ' / ' + escapeHtml_(p.partnerName) + '</span>' +
+          '<span style="margin-left:auto;color:#64748b;">' + escapeHtml_(p.reason) + '</span>' +
+        '</div>' +
+        '<div class="ai-prop-title">' + escapeHtml_(p.title) +
+          (p.dateStr ? (' <span style="font-weight:normal;font-size:11px;color:#2563eb;">(' + escapeHtml_(p.dateStr + ' ' + (p.startTime || '')) + ')</span>') : '') +
+        '</div>' +
+        '<textarea class="ai-prop-textarea" id="propEdit_' + escapeHtml_(p.proposalId) + '">' + escapeHtml_(p.draftText) + '</textarea>' +
+        '<div class="ai-prop-actions">' +
+          '<button type="button" class="ai-prop-btn-no" onclick="handleProposalDecision(\'' + escapeHtml_(p.proposalId) + '\', \'rejected\')">🗑️ 却下（学習）</button>' +
+          '<button type="button" class="ai-prop-btn-ok" onclick="handleProposalDecision(\'' + escapeHtml_(p.proposalId) + '\', \'approved\')">✅ 承認して実行</button>' +
+        '</div>' +
+      '</div>';
+    });
+    dock.innerHTML = html;
+  };
+
+  window.handleProposalDecision = function(proposalId, decision) {
+    var ta = document.getElementById('propEdit_' + proposalId);
+    var editedText = ta ? ta.value : '';
+    var card = document.getElementById('propCard_' + proposalId);
+    if (card) card.style.opacity = '0.5';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        window.aiPendingProposals = (window.aiPendingProposals || []).filter(function(x) { return x.proposalId !== proposalId; });
+        window.renderAiProposalDock();
+        if (typeof showToast === 'function') showToast((res && res.message) || '処理しました');
+        if (decision === 'approved' && typeof syncLatest === 'function') syncLatest(true, true);
+      })
+      .withFailureHandler(function(err) {
+        if (card) card.style.opacity = '1';
+        if (typeof showToast === 'function') showToast('エラー: ' + (err && err.message ? err.message : err));
+      })
+      .resolveAiProposalAndLearn(proposalId, decision, editedText, '');
+  };
+
+  window.fetchPendingAiProposals = function() {
+    if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.ok) {
+          window.aiPendingProposals = res.proposals || [];
+          window.renderAiProposalDock();
+        }
+      })
+      .getPendingAiProposalsFromServer();
+  };
+
+  window.enableBackgroundAiTriggerFromApp = function() {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (typeof showToast === 'function') showToast((res && res.message) || 'トリガーを設定しました');
+      })
+      .setupBackgroundAiAutonomousTrigger();
+  };
+
+  // 起動後および定期同期のタイミングで未承認のAI事前準備を取得
+  setTimeout(window.fetchPendingAiProposals, 1800);
+  setInterval(window.fetchPendingAiProposals, 60000);
+})();
+</script>
   
 </body>
 </html>
