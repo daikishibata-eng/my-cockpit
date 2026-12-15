@@ -7481,16 +7481,35 @@
     pill.classList.add('show');
   }
 
-  // バックグラウンド・ロック画面でも確実に通知バーに「開始（再生）・終了（停止）」ボタンを表示させる無音オーディオ連携
+  // バックグラウンド・ロック画面でも確実に通知バーに「開始（再生）・終了（停止）」ボタンを表示させる1秒無音WAV生成
   var bgSilentAudio = null;
   function ensureBgSilentAudio_() {
     if (bgSilentAudio) return bgSilentAudio;
     try {
-      // 1秒間の完全無音WAVデータをメモリ上に生成（外部通信ゼロ）
-      var wavBase64 = 'UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-      var audio = new Audio('data:audio/wav;base64,' + wavBase64);
+      // 1秒間の無音PCM WAV（8000Hz / 8bit / モノラル = 約8KB）をBlobで動的生成
+      var sampleRate = 8000;
+      var numSamples = sampleRate * 1;
+      var buffer = new ArrayBuffer(44 + numSamples);
+      var view = new DataView(buffer);
+      var writeStr = function(off, str) { for (var i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate, true);
+      view.setUint16(32, 1, true);
+      view.setUint16(34, 8, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples, true);
+      for (var j = 0; j < numSamples; j++) view.setUint8(44 + j, 128); // 8bit無音は128
+      var blob = new Blob([buffer], { type: 'audio/wav' });
+      var audio = new Audio(URL.createObjectURL(blob));
       audio.loop = true;
-      audio.volume = 0.01;
+      audio.volume = 0.05;
       bgSilentAudio = audio;
       return audio;
     } catch (e) { return null; }
@@ -7769,7 +7788,7 @@
   }
 
   function startListen() {
-    if (aiMode === 'off' || isSpeaking) return;
+  if (aiMode === 'off' || isSpeaking || document.hidden) return;
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       setSlim('⚠️ このブラウザは音声認識に非対応です', false);
@@ -7928,10 +7947,11 @@
         isListening = false;
         updateBtn();
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-          setSlim('⚠️ マイク許可が必要です（URL左の🔒からマイクを許可）', false);
-          aiMode = 'off'; updateBtn();
-          return;
-        }
+       if (document.hidden) return; // バックグラウンド移行時のOSによる一時遮断は無視する
+       setSlim('⚠️ マイク許可が必要です（URL左の🔒からマイクを許可）', false);
+       aiMode = 'off'; updateBtn();
+       return;
+     }
         if (ev.error === 'audio-capture') {
           setSlim('⚠️ マイクが見つかりません', false);
           aiMode = 'off'; updateBtn();
@@ -8422,17 +8442,15 @@
     }
   }, 400);
 
-  // 4. スマホで別アプリへ切り替え時はマイクを安全停止し、戻ったら自動再開（タブ強制リロード防止）
-  var wasAiModeBeforeHide = 'off';
+  // 4. スマホで別アプリへ切り替え・画面ロック時はマイクを安全停止し、画面に戻ったら自動再開
   document.addEventListener('visibilitychange', function() {
     if (document.hidden) {
-      wasAiModeBeforeHide = aiMode;
       clearTimeout(restartTimer);
       stopBargeInListener();
       if (recInst) { try { recInst.abort(); } catch (e) {} recInst = null; }
       isListening = false;
     } else {
-      if (wasAiModeBeforeHide !== 'off' && aiMode !== 'off') {
+      if (aiMode !== 'off' && !isSpeaking) {
         setTimeout(function() {
           if (!document.hidden && aiMode !== 'off' && !isSpeaking) {
             startListen();
@@ -8441,7 +8459,6 @@
       }
     }
   });
-})();
 
 // =========================================================================
   // =========================================================================
